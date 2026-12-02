@@ -1,0 +1,585 @@
+{
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "vram_limit_gb": 16,
+    "stage_a_bge_peak_vram_mb": 528.6,
+    "stage_b_mi_provence_peak_vram_mb": 2113.2,
+    "stage_c_qwen3_4b_peak_vram_mb": 8274.0,
+    "stage_a_sec": 34.12,
+    "stage_b_sec": 84.15,
+    "stage_c_sec": 32.22
+  },
+  "models": {
+    "embedder": "BAAI/bge-base-en-v1.5 (BF16)",
+    "mi_scorer": "Qwen/Qwen2.5-0.5B (BF16)",
+    "external_pruner": "naver/provence-reranker-debertav3-v1 (ICLR 2025, BF16)",
+    "llm_judge": "Qwen/Qwen3-4B (BF16)"
+  },
+  "stage_a_legalbench_chunking": [
+    {
+      "name": "FixedChar(360)",
+      "metrics": {
+        "Boundary_Precision": 0.030565693430656935,
+        "Boundary_Recall": 0.5,
+        "Boundary_F1": 0.05760963026655202,
+        "Boundary_F1_Tol1": 0.08168529664660361,
+        "Pk_Error": 0.7351008024717463,
+        "WindowDiff_Error": 0.9209414221643009,
+        "Span_Integrity_Rate": 0.11926605504587157,
+        "Contamination_Rate": 0.025,
+        "Total_Chunks": 2200.0,
+        "Embed_Calls": 0.0,
+        "Latency_Sec": 0.0,
+        "Proviso_Edges": 0.0
+      }
+    },
+    {
+      "name": "SymSemantic(buf=1,p=80)",
+      "metrics": {
+        "Boundary_Precision": 0.02872531418312388,
+        "Boundary_Recall": 0.23880597014925373,
+        "Boundary_F1": 0.05128205128205128,
+        "Boundary_F1_Tol1": 0.12660256410256412,
+        "Pk_Error": 0.7385947941122897,
+        "WindowDiff_Error": 0.8823983720210448,
+        "Span_Integrity_Rate": 0.4954128440366973,
+        "Contamination_Rate": 0.0392156862745098,
+        "Total_Chunks": 1122.0,
+        "Embed_Calls": 3081.0,
+        "Latency_Sec": 11.75,
+        "Proviso_Edges": 0.0
+      }
+    },
+    {
+      "name": "AMRF(LP,aniso=True,ms=True)",
+      "metrics": {
+        "Boundary_Precision": 0.11423699914748509,
+        "Boundary_Recall": 1.0,
+        "Boundary_F1": 0.2050497322111706,
+        "Boundary_F1_Tol1": 0.2050497322111706,
+        "Pk_Error": 0.6635380175521178,
+        "WindowDiff_Error": 0.8307286400087538,
+        "Span_Integrity_Rate": 0.7981651376146789,
+        "Contamination_Rate": 0.0,
+        "Total_Chunks": 1181.0,
+        "Embed_Calls": 3081.0,
+        "Latency_Sec": 2.47,
+        "Proviso_Edges": 86.0
+      }
+    }
+  ],
+  "stage_a_legalbench_retrieval": [
+    {
+      "chunker": "FixedChar(360)",
+      "retriever": "dense",
+      "metrics": {
+        "HitRate@5": 0.10833333333333334,
+        "Recall@5": 0.05724206349206349,
+        "MRR@5": 0.03902777777777778,
+        "NDCG@5": 0.02694139122804167
+      }
+    },
+    {
+      "chunker": "FixedChar(360)",
+      "retriever": "hybrid",
+      "metrics": {
+        "HitRate@5": 0.10833333333333334,
+        "Recall@5": 0.05238095238095238,
+        "MRR@5": 0.034861111111111114,
+        "NDCG@5": 0.02533174498368507
+      }
+    },
+    {
+      "chunker": "SymSemantic(buf=1,p=80)",
+      "retriever": "dense",
+      "metrics": {
+        "HitRate@5": 0.16666666666666666,
+        "Recall@5": 0.10383597883597884,
+        "MRR@5": 0.05930555555555555,
+        "NDCG@5": 0.049882189825439495
+      }
+    },
+    {
+      "chunker": "SymSemantic(buf=1,p=80)",
+      "retriever": "hybrid",
+      "metrics": {
+        "HitRate@5": 0.175,
+        "Recall@5": 0.09636243386243386,
+        "MRR@5": 0.06527777777777778,
+        "NDCG@5": 0.04833545409124101
+      }
+    },
+    {
+      "chunker": "AMRF(LP,aniso=True,ms=True)",
+      "retriever": "dense",
+      "metrics": {
+        "HitRate@5": 0.15833333333333333,
+        "Recall@5": 0.0835978835978836,
+        "MRR@5": 0.06736111111111112,
+        "NDCG@5": 0.04730458595234776
+      }
+    },
+    {
+      "chunker": "AMRF(LP,aniso=True,ms=True)",
+      "retriever": "hybrid",
+      "metrics": {
+        "HitRate@5": 0.11666666666666667,
+        "Recall@5": 0.05952380952380952,
+        "MRR@5": 0.049444444444444444,
+        "NDCG@5": 0.03304449031664811
+      }
+    }
+  ],
+  "stage_b_sandbox_en_pareto": {
+    "0.30": [
+      {
+        "name": "NoCompression",
+        "metrics": {
+          "Kept_Ratio": 1.0,
+          "Compression_Reduction": 0.0,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.0,
+          "Latency_ms_per_q": 0.0
+        }
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.30)",
+        "metrics": {
+          "Kept_Ratio": 0.29225733786526553,
+          "Compression_Reduction": 0.7077426621347345,
+          "Evidence_Retention": 0.15384615384615385,
+          "SCR_Parent_Closure": 0.8461538461538461,
+          "ESR_Proviso_Survival": 0.1,
+          "Constraint_Survival": 0.07692307692307693,
+          "Scope_Safe_Rate": 0.0,
+          "Info_Density_Gain": 0.5264064709885196,
+          "Latency_ms_per_q": 321.6
+        }
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.30)",
+        "metrics": {
+          "Kept_Ratio": 0.29403337088273984,
+          "Compression_Reduction": 0.7059666291172602,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.7307692307692307,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.6923076923076923,
+          "Info_Density_Gain": 3.400974511831172,
+          "Latency_ms_per_q": 238.8
+        }
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.30)",
+        "metrics": {
+          "Kept_Ratio": 0.2931975913007942,
+          "Compression_Reduction": 0.7068024086992057,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 3.4106692199053246,
+          "Latency_ms_per_q": 414.7
+        }
+      },
+      {
+        "name": "Provence-ICLR25(r=0.30)",
+        "metrics": {
+          "Kept_Ratio": 0.2923352525961928,
+          "Compression_Reduction": 0.7076647474038071,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.5,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.46153846153846156,
+          "Info_Density_Gain": 3.4207301073651744,
+          "Latency_ms_per_q": 225.6
+        }
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.30)",
+        "metrics": {
+          "Kept_Ratio": 0.28999470059384935,
+          "Compression_Reduction": 0.7100052994061506,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 3.4483388763732794,
+          "Latency_ms_per_q": 70.5
+        }
+      }
+    ],
+    "0.45": [
+      {
+        "name": "NoCompression",
+        "metrics": {
+          "Kept_Ratio": 1.0,
+          "Compression_Reduction": 0.0,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.0,
+          "Latency_ms_per_q": 0.0
+        }
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4392728300305083,
+          "Compression_Reduction": 0.5607271699694917,
+          "Evidence_Retention": 0.23076923076923078,
+          "SCR_Parent_Closure": 0.9230769230769231,
+          "ESR_Proviso_Survival": 0.2,
+          "Constraint_Survival": 0.15384615384615385,
+          "Scope_Safe_Rate": 0.15384615384615385,
+          "Info_Density_Gain": 0.5253437385444564,
+          "Latency_ms_per_q": 0.4
+        }
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4439392034467904,
+          "Compression_Reduction": 0.5560607965532096,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.6923076923076923,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.6923076923076923,
+          "Info_Density_Gain": 2.2525606935271663,
+          "Latency_ms_per_q": 198.5
+        }
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.44082023363710987,
+          "Compression_Reduction": 0.5591797663628901,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 2.268498412037991,
+          "Latency_ms_per_q": 329.5
+        }
+      },
+      {
+        "name": "Provence-ICLR25(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4416252993790942,
+          "Compression_Reduction": 0.5583747006209058,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.23076923076923078,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.23076923076923078,
+          "Info_Density_Gain": 2.264363027675172,
+          "Latency_ms_per_q": 50.0
+        }
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4375640562819372,
+          "Compression_Reduction": 0.5624359437180628,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 2.2853796733150005,
+          "Latency_ms_per_q": 51.9
+        }
+      }
+    ],
+    "0.60": [
+      {
+        "name": "NoCompression",
+        "metrics": {
+          "Kept_Ratio": 1.0,
+          "Compression_Reduction": 0.0,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.0,
+          "Latency_ms_per_q": 0.0
+        }
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.60)",
+        "metrics": {
+          "Kept_Ratio": 0.5827827683739851,
+          "Compression_Reduction": 0.4172172316260149,
+          "Evidence_Retention": 0.6538461538461539,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 0.6,
+          "Constraint_Survival": 0.6538461538461539,
+          "Scope_Safe_Rate": 0.5384615384615384,
+          "Info_Density_Gain": 1.1219380347679835,
+          "Latency_ms_per_q": 0.4
+        }
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.60)",
+        "metrics": {
+          "Kept_Ratio": 0.5915973793617134,
+          "Compression_Reduction": 0.4084026206382866,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.46153846153846156,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.46153846153846156,
+          "Info_Density_Gain": 1.6903387927088531,
+          "Latency_ms_per_q": 197.4
+        }
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.60)",
+        "metrics": {
+          "Kept_Ratio": 0.5913753652551511,
+          "Compression_Reduction": 0.4086246347448489,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.6909733796039108,
+          "Latency_ms_per_q": 354.6
+        }
+      },
+      {
+        "name": "Provence-ICLR25(r=0.60)",
+        "metrics": {
+          "Kept_Ratio": 0.595048360702588,
+          "Compression_Reduction": 0.40495163929741196,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.5384615384615384,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.5384615384615384,
+          "Info_Density_Gain": 1.6805356775023725,
+          "Latency_ms_per_q": 53.5
+        }
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.60)",
+        "metrics": {
+          "Kept_Ratio": 0.5850498073553116,
+          "Compression_Reduction": 0.41495019264468835,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.7092561820000418,
+          "Latency_ms_per_q": 52.7
+        }
+      }
+    ]
+  },
+  "stage_b_legalbench_compression_r045": [
+    {
+      "name": "NoCompression",
+      "metrics": {
+        "Kept_Ratio": 1.0,
+        "Compression_Reduction": 0.0,
+        "Evidence_Retention": 0.516156462585034,
+        "SCR_Parent_Closure": 0.21428571428571427,
+        "ESR_Proviso_Survival": 0.9,
+        "Constraint_Survival": 0.9047619047619048,
+        "Scope_Safe_Rate": 0.0,
+        "Info_Density_Gain": 0.516156462585034,
+        "Latency_ms_per_q": 0.0
+      }
+    },
+    {
+      "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+      "metrics": {
+        "Kept_Ratio": 0.41759813587737354,
+        "Compression_Reduction": 0.5824018641226265,
+        "Evidence_Retention": 0.2602040816326531,
+        "SCR_Parent_Closure": 0.7142857142857143,
+        "ESR_Proviso_Survival": 0.3,
+        "Constraint_Survival": 0.38095238095238093,
+        "Scope_Safe_Rate": 0.0,
+        "Info_Density_Gain": 0.6230968466513013,
+        "Latency_ms_per_q": 117.3
+      }
+    },
+    {
+      "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+      "metrics": {
+        "Kept_Ratio": 0.4457185301255574,
+        "Compression_Reduction": 0.5542814698744426,
+        "Evidence_Retention": 0.19770408163265304,
+        "SCR_Parent_Closure": 0.21428571428571427,
+        "ESR_Proviso_Survival": 0.7,
+        "Constraint_Survival": 0.619047619047619,
+        "Scope_Safe_Rate": 0.0,
+        "Info_Density_Gain": 0.44356262589522694,
+        "Latency_ms_per_q": 251.2
+      }
+    },
+    {
+      "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+      "metrics": {
+        "Kept_Ratio": 0.4420246691428463,
+        "Compression_Reduction": 0.5579753308571537,
+        "Evidence_Retention": 0.26318027210884354,
+        "SCR_Parent_Closure": 0.7142857142857143,
+        "ESR_Proviso_Survival": 0.7,
+        "Constraint_Survival": 0.6666666666666667,
+        "Scope_Safe_Rate": 0.14285714285714285,
+        "Info_Density_Gain": 0.5953972492512476,
+        "Latency_ms_per_q": 442.2
+      }
+    },
+    {
+      "name": "Provence-ICLR25(r=0.45)",
+      "metrics": {
+        "Kept_Ratio": 0.4379592266900247,
+        "Compression_Reduction": 0.5620407733099753,
+        "Evidence_Retention": 0.3511904761904762,
+        "SCR_Parent_Closure": 0.39285714285714285,
+        "ESR_Proviso_Survival": 0.4,
+        "Constraint_Survival": 0.38095238095238093,
+        "Scope_Safe_Rate": 0.07142857142857142,
+        "Info_Density_Gain": 0.8018793869116018,
+        "Latency_ms_per_q": 143.5
+      }
+    },
+    {
+      "name": "Provence+ScopeRF(r=0.45)",
+      "metrics": {
+        "Kept_Ratio": 0.44140548141063934,
+        "Compression_Reduction": 0.5585945185893606,
+        "Evidence_Retention": 0.4226190476190476,
+        "SCR_Parent_Closure": 0.7142857142857143,
+        "ESR_Proviso_Survival": 0.8,
+        "Constraint_Survival": 0.6666666666666667,
+        "Scope_Safe_Rate": 0.2857142857142857,
+        "Info_Density_Gain": 0.9574395095150287,
+        "Latency_ms_per_q": 62.2
+      }
+    }
+  ],
+  "stage_c_contractnli_pfr_audit": [
+    {
+      "name": "NoCompression",
+      "Kept_Ratio": 1.0,
+      "NLI_Accuracy": 0.5833333333333334,
+      "Polarity_Flip_Rate": 0.0,
+      "Flip_Count": 0,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 0.0,
+      "Judge_Latency_ms": 142.4,
+      "Judge_Speedup": 1.0
+    },
+    {
+      "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+      "Kept_Ratio": 0.3990844640531208,
+      "NLI_Accuracy": 0.5208333333333334,
+      "Polarity_Flip_Rate": 0.21428571428571427,
+      "Flip_Count": 6,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 42.7,
+      "Judge_Latency_ms": 88.4,
+      "Judge_Speedup": 1.61
+    },
+    {
+      "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+      "Kept_Ratio": 0.43051126824051417,
+      "NLI_Accuracy": 0.625,
+      "Polarity_Flip_Rate": 0.14285714285714285,
+      "Flip_Count": 4,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 208.3,
+      "Judge_Latency_ms": 85.5,
+      "Judge_Speedup": 1.67
+    },
+    {
+      "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+      "Kept_Ratio": 0.423727762338784,
+      "NLI_Accuracy": 0.6458333333333334,
+      "Polarity_Flip_Rate": 0.10714285714285714,
+      "Flip_Count": 3,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 359.5,
+      "Judge_Latency_ms": 84.5,
+      "Judge_Speedup": 1.69
+    },
+    {
+      "name": "Provence-ICLR25(r=0.45)",
+      "Kept_Ratio": 0.4205691374006353,
+      "NLI_Accuracy": 0.6458333333333334,
+      "Polarity_Flip_Rate": 0.07142857142857142,
+      "Flip_Count": 2,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 52.1,
+      "Judge_Latency_ms": 84.0,
+      "Judge_Speedup": 1.7
+    },
+    {
+      "name": "Provence+ScopeRF(r=0.45)",
+      "Kept_Ratio": 0.4153707163352842,
+      "NLI_Accuracy": 0.6041666666666666,
+      "Polarity_Flip_Rate": 0.17857142857142858,
+      "Flip_Count": 5,
+      "Base_Correct_Total": 28,
+      "Comp_Latency_ms": 64.3,
+      "Judge_Latency_ms": 86.8,
+      "Judge_Speedup": 1.64
+    }
+  ],
+  "case_studies": [
+    {
+      "item_id": "cnli_036",
+      "hypothesis": "Receiving Party may share some Confidential Information with some third-parties (including consultants, agents and professional advisors).",
+      "gold_label": "contradiction",
+      "tags": {
+        "has_proviso": true,
+        "has_negation": false,
+        "has_numerical": false,
+        "has_section_header": true
+      },
+      "gold_premise": "4. The receiving Party hereby covenants that, during the validity period of this Agreement and for a period of five (5) years after its end or its termination, the Proprietary Information received from the disclosing Party shall: (a) be protected and kept in strict confidence by the receiving Party which must use the same degree of precaution and safeguards as it uses to protect its own proprietary information of like importance, but in no case a",
+      "isolated_mi_pred": "entailment",
+      "scoperf_mi_pred": "contradiction",
+      "provence_pred": "contradiction",
+      "provence_scoperf_pred": "contradiction",
+      "provence_context_snippet": "Section 1. General Commercial Terms\nScope of Use.\nRecipient and each of its Representatives shall use Information disclosed by or on behalf of Disclosing Party solely in connection with the Purpose and shall not use, directly or indirectly, any Information for any other purpose without Disclosing Party’s prior written consent.\nSection 2. Governing Clause and Exceptions\n4.\nSection 3. Miscellaneous Covenants\nSection 4. Supplemental Administrative R",
+      "provence_scoperf_context_snippet": "Section 1. General Commercial Terms\nScope of Use.\nRecipient and each of its Representatives shall use Information disclosed by or on behalf of Disclosing Party solely in connection with the Purpose and shall not use, directly or indirectly, any Information for any other purpose without Disclosing Party’s prior written consent.\nSection 2. Governing Clause and Exceptions\n4.\nSection 3. Miscellaneous Covenants\n(a) This Non-Disclosure  Agreement shall"
+    },
+    {
+      "item_id": "cnli_037",
+      "hypothesis": "Receiving Party may create a copy of some Confidential Information in some circumstances.",
+      "gold_label": "contradiction",
+      "tags": {
+        "has_proviso": true,
+        "has_negation": false,
+        "has_numerical": false,
+        "has_section_header": true
+      },
+      "gold_premise": "4. The receiving Party hereby covenants that, during the validity period of this Agreement and for a period of five (5) years after its end or its termination, the Proprietary Information received from the disclosing Party shall: (a) be protected and kept in strict confidence by the receiving Party which must use the same degree of precaution and safeguards as it uses to protect its own proprietary information of like importance, but in no case a",
+      "isolated_mi_pred": "entailment",
+      "scoperf_mi_pred": "contradiction",
+      "provence_pred": "contradiction",
+      "provence_scoperf_pred": "contradiction",
+      "provence_context_snippet": "Section 1. General Commercial Terms\n(a) This Non-Disclosure  Agreement shall not apply to Information that, (i) at the time of disclosure by or on behalf of Disclosing Party hereunder, is in the public domain, or thereafter enters the public domain without any breach of this Non-Disclosure Agreement by Recipient or any of its Representatives, (ii) is rightfully in the possession or knowledge of Recipient or its Representatives prior to its disclo",
+      "provence_scoperf_context_snippet": "Section 1. General Commercial Terms\n(a) This Non-Disclosure  Agreement shall not apply to Information that, (i) at the time of disclosure by or on behalf of Disclosing Party hereunder, is in the public domain, or thereafter enters the public domain without any breach of this Non-Disclosure Agreement by Recipient or any of its Representatives, (ii) is rightfully in the possession or knowledge of Recipient or its Representatives prior to its disclo"
+    }
+  ]
+}

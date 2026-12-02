@@ -20,7 +20,10 @@ from scoperf.compression import ScopeRFMICompressor
 class TestLegacyRagAgentRegression(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = load_legacy_rag_agent_corpus(_REPO_ROOT / "rag-agent")
+        rag_agent_dir = _REPO_ROOT / "rag-agent"
+        if not (rag_agent_dir / "P4_RAG项目案例" / "data" / "洗涤养护.txt").exists():
+            raise unittest.SkipTest("rag-agent submodule not present in standalone checkout")
+        cls.corpus = load_legacy_rag_agent_corpus(rag_agent_dir)
         cls.queries = build_legacy_queries(cls.corpus)
         all_texts = [u.text for doc in cls.corpus.values() for u in doc.gold_units]
         cls.embedder = LocalTfidfSvdEmbedder(max_dim=128).fit(all_texts)
