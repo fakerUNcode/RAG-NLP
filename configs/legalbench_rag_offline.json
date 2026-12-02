@@ -1,0 +1,32 @@
+{
+  "experiment_name": "legalbench_rag_week1_dev_offline",
+  "mode": "offline",
+  "seed": 42,
+  "dataset": {
+    "type": "legalbench_rag",
+    "dir": "data/external/legalbench_rag",
+    "subsets": ["contractnli", "cuad"],
+    "max_queries": 200,
+    "scope_stress_only": false
+  },
+  "embedder": {
+    "type": "local_tfidf_svd",
+    "max_dim": 256,
+    "min_df": 1
+  },
+  "entropy_scorer": {
+    "type": "interpolated_ngram",
+    "smoothing": 0.35,
+    "context_mix": 0.68
+  },
+  "retrieval": {
+    "top_k": 5,
+    "recall_k": 25,
+    "k_rrf": 60
+  },
+  "compression": {
+    "budget_ratios": [0.35, 0.45, 0.60],
+    "default_budget": 0.45
+  },
+  "output_dir": "outputs"
+}

@@ -1,0 +1,56 @@
+ARTICLE I. DEFINITIONS AND SCOPE OF SERVICES
+Section 1.1 Definitions.
+"Confidential Information" means any non-public technical, financial, commercial, or customer data disclosed by one Party to the other Party in written, electronic, or oral form during the Term.
+"Affiliate" means any entity that directly or indirectly controls, is controlled by, or is under common control with a Party through ownership of more than 50% of the voting securities.
+"Deliverables" means all software modules, technical specifications, and compliance reports expressly identified in an executed Statement of Work (SOW).
+
+Section 1.2 Service Levels and Subcontracting.
+Provider shall perform the Services with commercially reasonable skill and in accordance with the service availability target of 99.9% per calendar month.
+Provider may engage third-party subprocessors to support cloud infrastructure hosting and diagnostic maintenance under this Agreement.
+Provided, however, that Provider shall not subcontract any core data processing Services without obtaining Customer's prior written consent at least 15 business days before onboarding such subprocessor.
+
+ARTICLE II. CONFIDENTIALITY AND EXCEPTIONS
+Section 2.1 Non-Disclosure and Restricted Use.
+Receiving Party shall hold all Confidential Information in strict confidence and shall not disclose such Confidential Information to any third party during the Term and for five (5) years thereafter.
+Receiving Party may share Confidential Information with its employees and external legal counsel solely on a need-to-know basis to perform obligations under this Agreement.
+Provided, however, that Receiving Party shall remain strictly liable for any unauthorized disclosure by its employees, Affiliates, or legal counsel as if such breach were committed directly by Receiving Party.
+
+Section 2.2 Mandatory Exceptions to Confidentiality.
+The confidentiality obligations in Section 2.1 shall not apply to information that becomes publicly available without breach of this Agreement or was independently developed without reference to Confidential Information.
+Receiving Party may disclose Confidential Information to the extent strictly required by a valid court order or governmental subpoena.
+Except as prohibited by applicable law, Receiving Party must provide Disclosing Party with written notice within 3 business days prior to any legally compelled disclosure so Disclosing Party may seek a protective order.
+
+ARTICLE III. INTELLECTUAL PROPERTY AND LICENSE RESTRICTIONS
+Section 3.1 Ownership of Deliverables.
+Upon full receipt of all undisputed fees under the applicable SOW, Customer shall own all right, title, and interest in and to the custom Deliverables created exclusively for Customer.
+Notwithstanding anything to the contrary in this Section 3.1, Provider retains sole and exclusive ownership of all Provider Background IP, pre-existing toolkits, and generalized machine learning weights.
+
+Section 3.2 License Restrictions and Reverse Engineering.
+Provider grants Customer a non-exclusive, worldwide, non-transferable license to use Provider Background IP embedded in the Deliverables for Customer's internal business operations.
+Customer shall not reverse engineer, decompile, disassemble, or attempt to derive source code from any Provider software component.
+Unless otherwise expressly authorized in an SOW, Customer shall not sublicense, resell, or make the Services available to any unaffiliated third party on a service-bureau basis.
+
+ARTICLE IV. TERM, TERMINATION AND SURVIVAL
+Section 4.1 Termination for Convenience.
+Either Party may terminate this Agreement for convenience by delivering written notice to the other Party at least 60 calendar days prior to the effective date of termination.
+Provided, however, that neither Party may exercise termination for convenience during the Initial Lock-in Period of twelve (12) months following the Effective Date.
+
+Section 4.2 Termination for Material Breach.
+Either Party may terminate this Agreement immediately upon written notice if the other Party commits a material breach of this Agreement.
+Except for breaches of Article II (Confidentiality) or Section 3.2 (License Restrictions), the non-breaching Party must first grant a cure period of 30 calendar days following written notice of the breach before termination takes effect.
+
+ARTICLE V. LIMITATION OF LIABILITY AND INDEMNIFICATION
+Section 5.1 General Liability Cap.
+Each Party's aggregate cumulative liability arising out of or relating to this Agreement shall not exceed the total fees paid by Customer during the twelve (12) months immediately preceding the claim, or $500,000, whichever is less.
+Neither Party shall be liable for any indirect, incidental, punitive, or consequential damages, including lost profits or business interruption.
+Notwithstanding anything to the contrary in this Section 5.1, the liability cap and exclusion of consequential damages shall not apply to breaches of confidentiality, willful misconduct, or third-party IP indemnification obligations.
+
+Section 5.2 Data Security Breach Notification.
+Provider shall maintain ISO 27001 aligned administrative and technical safeguards to protect Customer Personal Data processed within the Services.
+In the event of a confirmed Security Incident affecting Customer Personal Data, Provider shall notify Customer in writing without undue delay and no later than 48 hours after confirmation.
+Provided, however, that preliminary notification under this Section 5.2 shall not be construed as an admission of legal fault or financial liability by Provider.
+
+ARTICLE VI. ASSIGNMENT AND NON-SOLICITATION
+Section 6.1 Assignment Restriction.
+Neither Party may assign or transfer this Agreement or any rights hereunder without the prior written consent of the other Party, and any attempted assignment without consent shall be void.
+Except that either Party may assign this Agreement without prior consent to an Affiliate or a successor in connection with a merger, acquisition, or sale of substantially all of its assets, provided written notice is given within 10 business days.
