@@ -1,0 +1,16 @@
+# Single-GPU (16GB VRAM: RTX 5080 Laptop / RTX 4080 / 4060 Ti 16GB) Neural Baseline Dependencies
+# NOTE for RTX 5080 Laptop (Blackwell sm_120):
+#   Install PyTorch with CUDA 12.8+ first, e.g.:
+#   pip install --pre torch --index-url https://download.pytorch.org/whl/cu128
+#   (or stable torch>=2.7.0+cu128 when available)
+numpy>=1.26.0
+scipy>=1.11.0
+transformers>=4.46.0
+sentence-transformers>=3.2.0
+accelerate>=0.34.0
+bitsandbytes>=0.44.0
+datasets>=2.20.0
+llmlingua>=0.2.2
+rank-bm25>=0.2.2
+matplotlib>=3.8.0
+pytest>=8.0.0

@@ -1,0 +1,29 @@
+{
+  "experiment_name": "legal_sandbox_offline_v01",
+  "mode": "offline",
+  "seed": 42,
+  "dataset": {
+    "type": "legal_sandbox",
+    "dir": "data/legal_sandbox"
+  },
+  "embedder": {
+    "type": "local_tfidf_svd",
+    "max_dim": 256,
+    "min_df": 1
+  },
+  "entropy_scorer": {
+    "type": "interpolated_ngram",
+    "smoothing": 0.35,
+    "context_mix": 0.68
+  },
+  "retrieval": {
+    "top_k": 5,
+    "recall_k": 20,
+    "k_rrf": 60
+  },
+  "compression": {
+    "budget_ratios": [0.35, 0.45, 0.60],
+    "default_budget": 0.45
+  },
+  "output_dir": "outputs"
+}
