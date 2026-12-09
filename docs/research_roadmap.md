@@ -36,7 +36,7 @@
 3. **但书与例外子句（Proviso / Exception）**：如 `Provided, however, that...` / `Except as set forth in Section 3.1...` / `但……除外`
 4. **数值期限与否定极性（Numerical & Polarity Constraints）**：如 `within 15 business days`、`shall not exceed 12 months`、`不得超过十五日`
 
-现有 RAG 流水线存在**“入库期切分”与“推理期压缩”的结构断层**：切分器丢弃了条款层级与但书依赖关系，下游压缩器（即便强如 ICLR 2025 的 `Provence` 或基于 SLM 的条件互信息压缩）只能基于局部相关性删句，从而在 50%–70% 压缩率下频繁制造 **“保留主句、删掉但书或父条款”** 的高危错误——表面上看回答流畅、ROUGE/BERTScore 很高，实质上法律结论**完全反转**。
+现有 RAG 流水线存在**“入库期切分”与“推理期压缩”的结构断层**：切分器丢弃了条款层级与但书依赖关系，下游压缩器（即便强如 ICLR 2025 的 `Provence` 或基于 SLM 的条件互信息压缩）只能基于局部相关性删句，从而在 50%–70% 压缩率下频繁制造 **“保留主句、删掉但书或父条款”** 的高危错误——表面上看回答流畅、ROUGE/BERTScore 很高，实质上法律结论**完全反转** 
 
 ### 2.2 统一方法设计：`ScopeRF-RAG`（切分—压缩统一局部感受野框架）
 将“局部感受野（Local Receptive Field）”从直觉比喻升级为可计算的**作用域图（Scope Graph）统一表征**：
