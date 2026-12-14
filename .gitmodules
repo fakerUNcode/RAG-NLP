@@ -1,3 +1,0 @@
-[submodule "rag-agent"]
-	path = rag-agent
-	url = https://github.com/fakerUNcode/rag-agent.git
