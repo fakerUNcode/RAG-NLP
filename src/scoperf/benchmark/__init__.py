@@ -6,7 +6,6 @@ from .legal_loader import (
     load_legal_sandbox,
     load_legalbench_rag_subset,
 )
-from .legacy_rag_agent import build_legacy_queries, load_legacy_rag_agent_corpus
 from .metrics import (
     compute_chunking_metrics,
     compute_compression_metrics,
@@ -19,8 +18,6 @@ __all__ = [
     "load_legal_sandbox",
     "load_legalbench_rag_subset",
     "load_contractnli_polarity_set",
-    "load_legacy_rag_agent_corpus",
-    "build_legacy_queries",
     "compute_pk_and_windowdiff",
     "compute_chunking_metrics",
     "compute_retrieval_metrics",

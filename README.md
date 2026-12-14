@@ -39,11 +39,9 @@ RAG-NLP/
 │   └── benchmark/                         # F1/Pk/WD/SCR/ESR/Scope-Safe 评测指标与加载器
 ├── scripts/
 │   ├── run_legal_prototype.py             # 法律合同与合规条款主实验脚本 (--config 切换离线/GPU)
-│   ├── run_legacy_benchmark.py            # 原 rag-agent 60 题基准回归脚本
 │   └── download_legalbench_rag.py         # ContractNLI / LegalBench-RAG 下载转换脚本
-├── tests/                                 # 单元测试（法律作用域闭合、外部 Pruner 修复、历史回归）
-├── outputs/                               # 实验输出 JSON 与报告目录（不提交大文件）
-└── rag-agent/                             # 上游原始 RAG 案例仓库（Git Submodule）
+├── tests/                                 # 单元测试（法律作用域闭合、外部 Pruner 修复）
+└── outputs/                               # 实验输出 JSON 与报告目录（不提交大文件）
 ```
 
 ---
@@ -57,9 +55,6 @@ python -m unittest discover -s tests -v
 
 # 运行法律合同与合规条款初始项目主实验（含切分、检索、压缩消融与案例）
 python scripts/run_legal_prototype.py --config configs/legal_sandbox_offline.json
-
-# 运行原 rag-agent 60 题基准回归实验
-python scripts/run_legacy_benchmark.py
 ```
 
 ### 2. Week 1 真实公开基准接入与离线验收（LegalBench-RAG + ContractNLI）

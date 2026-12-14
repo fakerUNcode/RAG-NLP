@@ -65,7 +65,7 @@
      - **LegalBench-RAG**（`CUAD`、`ContractNLI`、`MAUD`、`PrivacyQA` 子集，带字符级精确证据跨度标注，专门评测法律 RAG 检索精度与最小证据集提取）。
      - **ContractNLI**（天然具备 `Entailment / Contradiction / NotMentioned` 极性标签，极其适合量化“压缩导致真值极性反转”！）。
 - **Phase 2（抽象为通用科研论文时扩展）**：
-  - 跨领域泛化验证：**MIRAGE / MedRAG（临床指南禁忌与剂量）** + **FinanceBench（金融财报数值约束）** + 本项目已有企业/技术文档基准（`rag-agent` 60 题集）。
+  - 跨领域泛化验证：**MIRAGE / MedRAG（临床指南禁忌与剂量）** + **FinanceBench（金融财报数值约束）**。
 
 ### 3.2 核心评测指标体系
 | 维度 | 标准指标（对齐顶会） | 本研究新增诊断指标（核心论文卖点） |
