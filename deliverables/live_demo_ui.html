@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>ScopeRF-RAG · 真实算法实时切分演示</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("scoperf-live-theme");
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.setAttribute("data-theme", saved);
+          if (meta) meta.content = saved;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-page: #F8FAFD;
+      --bg-grid: rgba(26, 115, 232, 0.045);
+      --surface-blur: rgba(255, 255, 255, 0.84);
+      --surface-card: #FFFFFF;
+      --surface-recessed: #EEF4FF;
+      --border-subtle: #DCE5F5;
+
+      --text-main: #1F2937;
+      --text-sub: #5F6368;
+      --text-muted: #80868B;
+
+      --accent-main: #1A73E8;
+      --accent-soft: #E8F0FE;
+      --accent-glow: rgba(66, 133, 244, 0.18);
+
+      --safe-main: #0D9488;
+      --safe-soft: #ECFDF5;
+      --safe-border: #A7F3D0;
+
+      --danger-main: #D93025;
+      --danger-soft: #FEF2F2;
+      --danger-border: #FAD2CF;
+
+      --warn-main: #D97706;
+      --warn-soft: #FFFBEB;
+      --warn-border: #FDE68A;
+
+      --shadow-card: 0 10px 26px -16px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-float: 0 12px 30px -14px rgba(26, 115, 232, 0.22), 0 2px 8px rgba(15, 23, 42, 0.05);
+      --recess-inner-shadow:
+        inset 1.5px 2px 5px rgba(15, 23, 42, 0.08),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.85);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      --font-sans: "MiSans", "Google Sans", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "Ubuntu Mono", "Consolas", ui-monospace, monospace;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #131314;
+        --bg-grid: rgba(138, 180, 248, 0.045);
+        --surface-blur: rgba(30, 31, 32, 0.86);
+        --surface-card: #1E1F20;
+        --surface-recessed: #151618;
+        --border-subtle: rgba(227, 227, 227, 0.13);
+
+        --text-main: #E8EAED;
+        --text-sub: #C4C7C5;
+        --text-muted: #9AA0A6;
+
+        --accent-main: #8AB4F8;
+        --accent-soft: rgba(138, 180, 248, 0.14);
+        --accent-glow: rgba(138, 180, 248, 0.18);
+
+        --safe-main: #2DD4BF;
+        --safe-soft: rgba(45, 212, 191, 0.12);
+        --safe-border: rgba(45, 212, 191, 0.35);
+
+        --danger-main: #F87171;
+        --danger-soft: rgba(248, 113, 113, 0.13);
+        --danger-border: rgba(248, 113, 113, 0.36);
+
+        --warn-main: #FBBF24;
+        --warn-soft: rgba(251, 191, 36, 0.13);
+        --warn-border: rgba(251, 191, 36, 0.36);
+
+        --shadow-card: 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+        --shadow-float: 0 14px 34px -12px rgba(0, 0, 0, 0.65);
+        --recess-inner-shadow:
+          inset 2px 3px 7px rgba(0, 0, 0, 0.55),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #131314;
+      --bg-grid: rgba(138, 180, 248, 0.045);
+      --surface-blur: rgba(30, 31, 32, 0.86);
+      --surface-card: #1E1F20;
+      --surface-recessed: #151618;
+      --border-subtle: rgba(227, 227, 227, 0.13);
+
+      --text-main: #E8EAED;
+      --text-sub: #C4C7C5;
+      --text-muted: #9AA0A6;
+
+      --accent-main: #8AB4F8;
+      --accent-soft: rgba(138, 180, 248, 0.14);
+      --accent-glow: rgba(138, 180, 248, 0.18);
+
+      --safe-main: #2DD4BF;
+      --safe-soft: rgba(45, 212, 191, 0.12);
+      --safe-border: rgba(45, 212, 191, 0.35);
+
+      --danger-main: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.13);
+      --danger-border: rgba(248, 113, 113, 0.36);
+
+      --warn-main: #FBBF24;
+      --warn-soft: rgba(251, 191, 36, 0.13);
+      --warn-border: rgba(251, 191, 36, 0.36);
+
+      --shadow-card: 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+      --shadow-float: 0 14px 34px -12px rgba(0, 0, 0, 0.65);
+      --recess-inner-shadow:
+        inset 2px 3px 7px rgba(0, 0, 0, 0.55),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .depth-plane {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 86% 6%, var(--accent-glow), transparent 34%),
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: auto, 36px 36px, 36px 36px;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+    }
+
+    /* Floating Gaussian-Blur Top Bar */
+    .top-bar {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--surface-blur);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-float);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--safe-main);
+      box-shadow: 0 0 0 4px var(--safe-soft);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .engine-pill {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--safe-soft);
+      color: var(--safe-main);
+      border: 1px solid var(--safe-border);
+    }
+
+    .seg-control {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--surface-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.16s var(--ease-spring);
+    }
+
+    .seg-btn.active {
+      background: var(--surface-card);
+      color: var(--accent-main);
+      box-shadow: var(--shadow-card);
+    }
+
+    .pill-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.16s var(--ease-spring);
+    }
+
+    .pill-btn.primary {
+      background: var(--accent-main);
+      border-color: var(--accent-main);
+      color: #FFFFFF;
+    }
+
+    [data-theme="dark"] .pill-btn.primary { color: #131314; }
+
+    .pill-btn:active, .seg-btn:active {
+      transform: translateY(1px) scale(0.98);
+      box-shadow: var(--recess-inner-shadow);
+    }
+
+    .pill-btn:focus-visible, .seg-btn:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent-main);
+      outline-offset: 2px;
+    }
+
+    /* Compact Input Bar */
+    .input-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+
+    .input-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .input-head h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .input-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .editor-wrap {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 12px;
+    }
+
+    .editor-wrap.collapsed { display: none; }
+
+    .recess-input {
+      width: 100%;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      background: var(--surface-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 9px 12px;
+      resize: vertical;
+    }
+
+    /* Scanning Pulse Bar (GPU-composited transform animation) */
+    .scan-rail {
+      position: relative;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--surface-recessed);
+      overflow: hidden;
+      margin: 10px 0 0;
+    }
+
+    .scan-beam {
+      position: absolute;
+      inset: 0;
+      width: 38%;
+      border-radius: 999px;
+      background: var(--accent-main);
+      opacity: 0;
+      transform: translateX(-110%);
+    }
+
+    .scan-beam.running {
+      animation: sweepBeam 0.65s ease-in-out forwards;
+    }
+
+    @keyframes sweepBeam {
+      0% { opacity: 0.9; transform: translateX(-100%); }
+      60% { opacity: 1; transform: translateX(170%); }
+      100% { opacity: 0; transform: translateX(270%); }
+    }
+
+    /* 3-Column Real Comparison Stage */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .algo-col {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow-card);
+      min-height: 420px;
+    }
+
+    .algo-col.ours {
+      border: 1.6px solid var(--accent-main);
+    }
+
+    .col-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .col-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .col-meta {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-safe { background: var(--safe-soft); color: var(--safe-main); border: 1px solid var(--safe-border); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger-main); border: 1px solid var(--danger-border); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn-main); border: 1px solid var(--warn-border); }
+
+    /* Animated Chunk Cards (GPU-composited transform + opacity only) */
+    .chunk-card {
+      border: 1.2px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 11px;
+      margin-bottom: 8px;
+      background: var(--surface-card);
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+      animation: cardEnter 0.36s var(--ease-spring) forwards;
+    }
+
+    .chunk-card.state-bad {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .chunk-card.state-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    .chunk-card.state-good {
+      background: var(--accent-soft);
+      border-color: var(--accent-main);
+    }
+
+    @keyframes cardEnter {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .chunk-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .unit-row {
+      font-size: 13px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      margin: 2px 0;
+    }
+
+    .unit-row.role-header {
+      font-weight: 700;
+      color: var(--accent-main);
+    }
+
+    .unit-row.role-proviso {
+      font-weight: 700;
+      color: var(--danger-main);
+      background: var(--danger-soft);
+    }
+
+    .chunk-card.state-good .unit-row.role-proviso {
+      color: var(--safe-main);
+      background: var(--safe-soft);
+    }
+
+    .cut-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      opacity: 0;
+      animation: cardEnter 0.3s ease forwards;
+    }
+
+    .cut-line::before, .cut-line::after {
+      content: "";
+      flex: 1;
+      border-top: 1.5px dashed currentColor;
+      opacity: 0.6;
+    }
+
+    .cut-line.bad { color: var(--danger-main); }
+    .cut-line.warn { color: var(--warn-main); }
+    .cut-line.good { color: var(--safe-main); }
+
+    .edge-tag {
+      display: inline-block;
+      margin-top: 5px;
+      margin-right: 5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-card);
+      border: 1px solid var(--safe-border);
+      color: var(--safe-main);
+    }
+
+    /* Optional Compact Compression Strip */
+    .comp-drawer {
+      margin-top: 16px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .comp-box {
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+    }
+
+    .comp-box.ours {
+      background: var(--safe-soft);
+      border-color: var(--safe-border);
+    }
+
+    .comp-line {
+      padding: 4px 6px;
+      margin: 3px 0;
+      border-radius: 6px;
+      background: var(--surface-card);
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+
+    @media (max-width: 980px) {
+      .grid-3, .editor-wrap, .comp-grid { grid-template-columns: 1fr; }
+      .top-bar { border-radius: 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chunk-card, .cut-line, .scan-beam {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="brand-title">ScopeRF-RAG 实时切分对比</span>
+        <span id="engine-status" class="engine-pill">Python 引擎就绪</span>
+      </div>
+
+      <div id="example-pills" class="seg-control" role="group" aria-label="切换合同示例"></div>
+
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="pill-btn primary" type="button" onclick="runLiveAnalysis()">▶ 重播并实时计算</button>
+        <button class="pill-btn" type="button" onclick="toggleTheme()">深浅色</button>
+      </div>
+    </header>
+
+    <section class="input-card">
+      <div class="input-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h1 id="current-ex-title">正在连接本地 Python 引擎...</h1>
+          <span id="latency-badge" class="badge badge-safe tabular">耗时 -- ms</span>
+        </div>
+        <div class="input-actions">
+          <button class="pill-btn" type="button" onclick="toggleEditor()">自定义粘贴合同文本</button>
+          <button class="pill-btn" type="button" onclick="toggleCompDrawer()">展开 45% 压缩对比</button>
+        </div>
+      </div>
+
+      <div id="editor-wrap" class="editor-wrap collapsed">
+        <div>
+          <label for="contract-input" style="font-size:12px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:4px;">输入任意合同 / 规章条文（每行一句）</label>
+          <textarea id="contract-input" class="recess-input" rows="5"></textarea>
+        </div>
+        <div>
+          <label for="query-input" style="font-size:12px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:4px;">配套提问（用于下方 45% 压缩实时对比）</label>
+          <textarea id="query-input" class="recess-input" rows="3"></textarea>
+          <button class="pill-btn primary" style="margin-top:8px;width:100%;" type="button" onclick="runLiveAnalysis()">调用 src/scoperf 立即计算</button>
+        </div>
+      </div>
+
+      <div class="scan-rail" aria-hidden="true">
+        <div id="scan-beam" class="scan-beam"></div>
+      </div>
+    </section>
+
+    <main class="grid-3">
+      <section class="algo-col">
+        <div class="col-header">
+          <div>
+            <h2 class="col-title">传统一：按字数硬剪</h2>
+            <div id="meta-fixed" class="col-meta">FixedChar · --</div>
+          </div>
+          <span id="badge-fixed" class="badge badge-danger">待计算</span>
+        </div>
+        <div id="stage-fixed"></div>
+      </section>
+
+      <section class="algo-col">
+        <div class="col-header">
+          <div>
+            <h2 class="col-title">传统二：对称滑窗语义</h2>
+            <div id="meta-sym" class="col-meta">SymSemantic · --</div>
+          </div>
+          <span id="badge-sym" class="badge badge-warn">待计算</span>
+        </div>
+        <div id="stage-sym"></div>
+      </section>
+
+      <section class="algo-col ours">
+        <div class="col-header">
+          <div>
+            <h2 class="col-title">我们：ScopeRF-RAG (AMRF)</h2>
+            <div id="meta-amrf" class="col-meta">AMRF + ScopeEdge · --</div>
+          </div>
+          <span id="badge-amrf" class="badge badge-safe">待计算</span>
+        </div>
+        <div id="stage-amrf"></div>
+      </section>
+    </main>
+
+    <section id="comp-drawer" class="comp-drawer" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:15px;">顺便对比：裁去 55% 字数后的真实 Python 压缩结果</strong>
+          <span id="comp-query-display" style="font-size:13px;color:var(--text-sub);margin-left:8px;"></span>
+        </div>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--safe-main);">
+          <path fill="currentColor" d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91c4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14l-3.5-3.5l1.41-1.41L11 13.17l4.59-4.59L17 10l-6 6z"/>
+        </svg>
+      </div>
+      <div class="comp-grid">
+        <div class="comp-box">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <strong>传统孤立互信息（IsolatedMI）</strong>
+            <span id="comp-iso-ratio" class="tabular" style="font-size:12px;color:var(--text-muted);">--</span>
+          </div>
+          <div id="comp-iso-lines"></div>
+        </div>
+        <div class="comp-box ours">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <strong style="color:var(--safe-main);">ScopeRF-MIC（带作用域原子锁）</strong>
+            <span id="comp-rf-ratio" class="tabular" style="font-size:12px;color:var(--safe-main);font-weight:700;">--</span>
+          </div>
+          <div id="comp-rf-lines"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      examples: [],
+      activeExampleId: null,
+      lastResult: null
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function getResolvedTheme() {
+      const attr = document.documentElement.getAttribute("data-theme");
+      if (attr === "dark" || attr === "light") return attr;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
+    function toggleTheme() {
+      const target = getResolvedTheme() === "dark" ? "light" : "dark";
+      const sysScheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (target === sysScheme) {
+        document.documentElement.removeAttribute("data-theme");
+        if (meta) meta.content = "light dark";
+        try { localStorage.removeItem("scoperf-live-theme"); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute("data-theme", target);
+        if (meta) meta.content = target;
+        try { localStorage.setItem("scoperf-live-theme", target); } catch (e) {}
+      }
+    }
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {});
+
+    function toggleEditor() {
+      document.getElementById("editor-wrap").classList.toggle("collapsed");
+    }
+
+    function toggleCompDrawer() {
+      const el = document.getElementById("comp-drawer");
+      el.style.display = el.style.display === "none" ? "block" : "none";
+    }
+
+    function selectExample(id) {
+      const ex = state.examples.find(function (e) { return e.id === id; });
+      if (!ex) return;
+      state.activeExampleId = id;
+      document.getElementById("contract-input").value = ex.text;
+      document.getElementById("query-input").value = ex.query;
+      document.getElementById("current-ex-title").textContent = ex.label;
+
+      document.querySelectorAll("#example-pills .seg-btn").forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-id") === id);
+      });
+      runLiveAnalysis();
+    }
+
+    function triggerScanBeam() {
+      const beam = document.getElementById("scan-beam");
+      beam.classList.remove("running");
+      void beam.offsetWidth;
+      beam.classList.add("running");
+    }
+
+    function renderColumn(containerId, metaId, badgeId, colData, mode) {
+      const stage = document.getElementById(containerId);
+      const meta = document.getElementById(metaId);
+      const badge = document.getElementById(badgeId);
+      const d = colData.diag;
+
+      const extraInfo = colData.embedded_chars
+        ? " · 编码 " + colData.embedded_chars + " 字"
+        : "";
+      meta.textContent = colData.name + " · " + d.chunk_count + " 张卡 · " + colData.ms + " ms" + extraInfo;
+
+      if (mode === "amrf") {
+        badge.className = "badge badge-safe";
+        badge.textContent = "零串味 · 但书全保";
+      } else if (d.proviso_severed > 0) {
+        badge.className = "badge badge-danger";
+        badge.textContent = "劈散 " + d.proviso_severed + " 处但书";
+      } else if (d.contaminated_chunks > 0) {
+        badge.className = "badge badge-warn";
+        badge.textContent = "跨条款串味 " + d.contaminated_chunks + " 处";
+      } else {
+        badge.className = "badge badge-warn";
+        badge.textContent = "无作用域关系边";
+      }
+
+      const baseDelay = mode === "fixed" ? 0.05 : (mode === "sym" ? 0.24 : 0.44);
+      let html = "";
+      colData.chunks.forEach(function (ch, idx) {
+        if (idx > 0) {
+          const cutCls = mode === "amrf" ? "good" : (d.proviso_severed > 0 ? "bad" : "warn");
+          const cutTxt = mode === "amrf"
+            ? "定向门控精准切分"
+            : (mode === "fixed" ? "固定字数机械下刀" : "滑窗分位数切分");
+          html += '<div class="cut-line ' + cutCls + '" style="animation-delay:' + (baseDelay + idx * 0.11).toFixed(2) + 's">' + cutTxt + "</div>";
+        }
+        const cardCls = mode === "amrf"
+          ? "state-good"
+          : (d.proviso_severed > 0 ? "state-bad" : (d.contaminated_chunks > 0 ? "state-warn" : ""));
+        html += '<div class="chunk-card ' + cardCls + '" style="animation-delay:' + (baseDelay + idx * 0.12).toFixed(2) + 's">';
+        html += '<div class="chunk-head"><span>' + escapeHtml(ch.chunk_id) + '</span><span>' + ch.units.length + ' 句 / ' + ch.char_len + ' 字</span></div>';
+        ch.units.forEach(function (u) {
+          const rCls = (u.role === "h1" || u.role === "item_header") ? "role-header" : (u.role === "proviso" ? "role-proviso" : "");
+          html += '<div class="unit-row ' + rCls + '">' + escapeHtml(u.text) + "</div>";
+        });
+        if (ch.edges && ch.edges.length) {
+          const seen = new Set();
+          html += "<div>";
+          ch.edges.forEach(function (e) {
+            if (!seen.has(e.label)) {
+              seen.add(e.label);
+              html += '<span class="edge-tag">' + escapeHtml(e.label) + "</span>";
+            }
+          });
+          html += "</div>";
+        }
+        html += "</div>";
+      });
+      stage.innerHTML = html;
+    }
+
+    function renderCompression(comp) {
+      if (!comp) return;
+      document.getElementById("comp-query-display").textContent = "提问：「" + comp.query + "」";
+      document.getElementById("comp-iso-ratio").textContent = "保留 " + Math.round(comp.isolated_mi.kept_ratio * 100) + "%";
+      document.getElementById("comp-rf-ratio").textContent = "保留 " + Math.round(comp.scoperf_mic.kept_ratio * 100) + "%";
+
+      document.getElementById("comp-iso-lines").innerHTML = comp.isolated_mi.lines.map(function (ln) {
+        return '<div class="comp-line">' + escapeHtml(ln) + "</div>";
+      }).join("");
+      document.getElementById("comp-rf-lines").innerHTML = comp.scoperf_mic.lines.map(function (ln) {
+        return '<div class="comp-line">' + escapeHtml(ln) + "</div>";
+      }).join("");
+    }
+
+    async function runLiveAnalysis() {
+      const text = document.getElementById("contract-input").value;
+      const query = document.getElementById("query-input").value;
+      const statusEl = document.getElementById("engine-status");
+      statusEl.textContent = "Python 实时计算中…";
+      triggerScanBeam();
+
+      try {
+        const resp = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: text, query: query, budget: 0.45 })
+        });
+        const data = await resp.json();
+        if (data.error) {
+          statusEl.textContent = data.error;
+          return;
+        }
+        state.lastResult = data;
+        statusEl.textContent = "Python 实算完成 · " + data.total_ms + " ms";
+        document.getElementById("latency-badge").textContent = "实算总耗时 " + data.total_ms + " ms";
+
+        renderColumn("stage-fixed", "meta-fixed", "badge-fixed", data.fixed, "fixed");
+        renderColumn("stage-sym", "meta-sym", "badge-sym", data.sym, "sym");
+        renderColumn("stage-amrf", "meta-amrf", "badge-amrf", data.amrf, "amrf");
+        renderCompression(data.compression);
+      } catch (err) {
+        statusEl.textContent = "未连接后端，请通过一键脚本启动服务";
+      }
+    }
+
+    async function bootstrap() {
+      try {
+        const resp = await fetch("/api/examples");
+        const data = await resp.json();
+        state.examples = data.examples || [];
+        const pills = document.getElementById("example-pills");
+        pills.innerHTML = state.examples.map(function (ex) {
+          return '<button class="seg-btn" data-id="' + ex.id + '" onclick="selectExample(\'' + ex.id + '\')">' + escapeHtml(ex.label) + "</button>";
+        }).join("");
+        if (state.examples.length) {
+          selectExample(state.examples[0].id);
+        }
+      } catch (err) {
+        document.getElementById("engine-status").textContent = "请运行「启动实时算法演示.bat」打开本页";
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

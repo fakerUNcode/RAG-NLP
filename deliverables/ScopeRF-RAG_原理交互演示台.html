@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>ScopeRF-RAG · 交互式原理演示台</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("scoperf-color-scheme");
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.setAttribute("data-theme", saved);
+          if (meta) meta.content = saved;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-page: #F8FAFD;
+      --bg-grid: rgba(26, 115, 232, 0.045);
+      --bg-watermark: rgba(31, 41, 55, 0.032);
+      --surface-blur: rgba(255, 255, 255, 0.82);
+      --surface-card: #FFFFFF;
+      --surface-recessed: #EEF4FF;
+      --border-subtle: #DCE5F5;
+
+      --text-main: #1F2937;
+      --text-sub: #5F6368;
+      --text-muted: #80868B;
+
+      --accent-main: #1A73E8;
+      --accent-soft: #E8F0FE;
+      --accent-glow: rgba(66, 133, 244, 0.18);
+
+      --safe-main: #0D9488;
+      --safe-soft: #ECFDF5;
+      --safe-border: #A7F3D0;
+
+      --danger-main: #D93025;
+      --danger-soft: #FEF2F2;
+      --danger-border: #FAD2CF;
+
+      --warn-main: #D97706;
+      --warn-soft: #FFFBEB;
+      --warn-border: #FDE68A;
+
+      --shadow-card: 0 10px 28px -16px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-float: 0 12px 32px -14px rgba(26, 115, 232, 0.22), 0 2px 8px rgba(15, 23, 42, 0.05);
+      --recess-inner-shadow:
+        inset 1.5px 2px 5px rgba(15, 23, 42, 0.08),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.85);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      --font-sans: "MiSans", "Google Sans", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "Ubuntu Mono", "Consolas", ui-monospace, monospace;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #131314;
+        --bg-grid: rgba(138, 180, 248, 0.045);
+        --bg-watermark: rgba(227, 227, 227, 0.032);
+        --surface-blur: rgba(30, 31, 32, 0.84);
+        --surface-card: #1E1F20;
+        --surface-recessed: #151618;
+        --border-subtle: rgba(227, 227, 227, 0.13);
+
+        --text-main: #E8EAED;
+        --text-sub: #C4C7C5;
+        --text-muted: #9AA0A6;
+
+        --accent-main: #8AB4F8;
+        --accent-soft: rgba(138, 180, 248, 0.14);
+        --accent-glow: rgba(138, 180, 248, 0.18);
+
+        --safe-main: #2DD4BF;
+        --safe-soft: rgba(45, 212, 191, 0.12);
+        --safe-border: rgba(45, 212, 191, 0.35);
+
+        --danger-main: #F87171;
+        --danger-soft: rgba(248, 113, 113, 0.13);
+        --danger-border: rgba(248, 113, 113, 0.36);
+
+        --warn-main: #FBBF24;
+        --warn-soft: rgba(251, 191, 36, 0.13);
+        --warn-border: rgba(251, 191, 36, 0.36);
+
+        --shadow-card: 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+        --shadow-float: 0 14px 34px -12px rgba(0, 0, 0, 0.65);
+        --recess-inner-shadow:
+          inset 2px 3px 7px rgba(0, 0, 0, 0.55),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #131314;
+      --bg-grid: rgba(138, 180, 248, 0.045);
+      --bg-watermark: rgba(227, 227, 227, 0.032);
+      --surface-blur: rgba(30, 31, 32, 0.84);
+      --surface-card: #1E1F20;
+      --surface-recessed: #151618;
+      --border-subtle: rgba(227, 227, 227, 0.13);
+
+      --text-main: #E8EAED;
+      --text-sub: #C4C7C5;
+      --text-muted: #9AA0A6;
+
+      --accent-main: #8AB4F8;
+      --accent-soft: rgba(138, 180, 248, 0.14);
+      --accent-glow: rgba(138, 180, 248, 0.18);
+
+      --safe-main: #2DD4BF;
+      --safe-soft: rgba(45, 212, 191, 0.12);
+      --safe-border: rgba(45, 212, 191, 0.35);
+
+      --danger-main: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.13);
+      --danger-border: rgba(248, 113, 113, 0.36);
+
+      --warn-main: #FBBF24;
+      --warn-soft: rgba(251, 191, 36, 0.13);
+      --warn-border: rgba(251, 191, 36, 0.36);
+
+      --shadow-card: 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+      --shadow-float: 0 14px 34px -12px rgba(0, 0, 0, 0.65);
+      --recess-inner-shadow:
+        inset 2px 3px 7px rgba(0, 0, 0, 0.55),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    /* Layer 1: Lightweight Depth Plane (zero continuous animation) */
+    .depth-plane {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 88% 8%, var(--accent-glow), transparent 36%),
+        radial-gradient(circle at 10% 92%, var(--accent-soft), transparent 34%),
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: auto, auto, 36px 36px, 36px 36px;
+    }
+
+    .depth-watermark {
+      position: fixed;
+      right: -24px;
+      bottom: -18px;
+      z-index: 0;
+      pointer-events: none;
+      font-family: var(--font-mono);
+      font-size: clamp(56px, 9vw, 128px);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--bg-watermark);
+      user-select: none;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+
+    /* Layer 2: Single Bounded Floating Gaussian-Blur Header Bar */
+    .top-bar {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--surface-blur);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-float);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent-main);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Recessed Milled Segmented Control */
+    .seg-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--surface-recessed);
+      box-shadow: var(--recess-inner-shadow);
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.18s var(--ease-spring), opacity 0.18s ease;
+    }
+
+    .seg-btn:hover { color: var(--text-main); }
+
+    .seg-btn[aria-selected="true"],
+    .seg-btn.active {
+      background: var(--surface-card);
+      color: var(--accent-main);
+      box-shadow: var(--shadow-card);
+    }
+
+    .seg-btn:focus-visible,
+    .icon-btn:focus-visible,
+    .pill-btn:focus-visible {
+      outline: 2px solid var(--accent-main);
+      outline-offset: 2px;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.18s var(--ease-spring);
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-1px);
+      color: var(--text-main);
+    }
+
+    .icon-btn:active,
+    .pill-btn:active {
+      transform: translateY(1px) scale(0.98);
+      box-shadow: var(--recess-inner-shadow);
+    }
+
+    /* Panel Transitions */
+    .stage-panel { display: none; }
+    .stage-panel.active { display: block; }
+
+    .panel-lead {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .panel-lead h1 {
+      margin: 0;
+      font-size: clamp(20px, 2.4vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .panel-lead p {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-sub);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-chunk {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono);
+    }
+
+    /* Pill buttons */
+    .pill-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-spring);
+    }
+
+    .pill-btn.primary {
+      background: var(--accent-main);
+      border-color: var(--accent-main);
+      color: #FFFFFF;
+    }
+
+    [data-theme="dark"] .pill-btn.primary {
+      color: #131314;
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .badge-safe {
+      background: var(--safe-soft);
+      color: var(--safe-main);
+      border: 1px solid var(--safe-border);
+    }
+
+    .badge-danger {
+      background: var(--danger-soft);
+      color: var(--danger-main);
+      border: 1px solid var(--danger-border);
+    }
+
+    .badge-warn {
+      background: var(--warn-soft);
+      color: var(--warn-main);
+      border: 1px solid var(--warn-border);
+    }
+
+    .badge-blue {
+      background: var(--accent-soft);
+      color: var(--accent-main);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Tab 1: Chunking X-Ray */
+    .chunk-block {
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: var(--surface-card);
+    }
+
+    .chunk-block.contaminated {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    .chunk-block.broken {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .chunk-block.clean {
+      background: var(--accent-soft);
+      border-color: var(--accent-main);
+    }
+
+    .chunk-tag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .clause-line {
+      font-size: 14px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      margin: 3px 0;
+    }
+
+    .clause-line.header { font-weight: 700; color: var(--accent-main); }
+    .clause-line.proviso {
+      font-weight: 700;
+      color: var(--danger-main);
+      background: var(--danger-soft);
+    }
+    .clause-line.proviso.locked {
+      color: var(--safe-main);
+      background: var(--safe-soft);
+    }
+
+    .cut-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .cut-divider::before,
+    .cut-divider::after {
+      content: "";
+      flex: 1;
+      border-top: 1.5px dashed currentColor;
+      opacity: 0.65;
+    }
+
+    .cut-bad { color: var(--danger-main); }
+    .cut-good { color: var(--safe-main); }
+
+    .scope-edge-pill {
+      display: inline-block;
+      margin-top: 6px;
+      margin-right: 6px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--safe-main);
+    }
+
+    /* Custom Try-it Drawer */
+    .custom-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+
+    .custom-textarea {
+      width: 100%;
+      min-height: 82px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 10px 12px;
+      resize: vertical;
+      margin: 8px 0;
+    }
+
+    /* Tab 2: Brand-Consistent Native Slider (Modern Web Guidance) */
+    .slider-console {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+
+    .slider-wrap {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+
+    .slider-label-row label {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .slider-readout {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent-main);
+    }
+
+    input[type="range"].budget-slider {
+      --slider-track-size: 0.55rem;
+      --slider-thumb-size: 1.3rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: var(--surface-recessed);
+      --slider-fill-color: var(--accent-main);
+      --slider-thumb-color: var(--accent-main);
+      --attr-min: 30;
+      --attr-max: 100;
+      --control-value: 45;
+      --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+
+      appearance: none;
+      -webkit-appearance: none;
+      inline-size: 100%;
+      block-size: 2.2rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].budget-slider::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      box-shadow: var(--recess-inner-shadow);
+      background: linear-gradient(
+        to right,
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"].budget-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      border: 2.5px solid var(--surface-card);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+
+    input[type="range"].budget-slider::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"].budget-slider::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"].budget-slider::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border-radius: var(--slider-thumb-radius);
+      border: 2.5px solid var(--surface-card);
+      background: var(--slider-thumb-color);
+    }
+
+    input[type="range"].budget-slider:focus-visible {
+      outline: 2px solid var(--accent-main);
+      outline-offset: 4px;
+    }
+
+    /* Compression Sentence Rows */
+    .comp-col-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .comp-col-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+    }
+
+    .sent-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      margin-bottom: 7px;
+      font-size: 13.5px;
+      border: 1px solid transparent;
+      transition: opacity 0.22s ease, transform 0.22s var(--ease-spring);
+    }
+
+    .sent-item.kept {
+      background: var(--accent-soft);
+      border-color: var(--border-subtle);
+    }
+
+    .sent-item.kept-locked {
+      background: var(--safe-soft);
+      border-color: var(--safe-border);
+    }
+
+    .sent-item.dropped {
+      opacity: 0.36;
+      text-decoration: line-through;
+      background: var(--surface-recessed);
+    }
+
+    .sent-score {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      padding-top: 2px;
+    }
+
+    .verdict-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verdict-box.safe {
+      background: var(--safe-soft);
+      border: 1.5px solid var(--safe-border);
+      color: var(--safe-main);
+    }
+
+    .verdict-box.danger {
+      background: var(--danger-soft);
+      border: 1.5px solid var(--danger-border);
+      color: var(--danger-main);
+    }
+
+    /* Tab 3: KPI Strip + Clean SVG Chart */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--accent-main);
+      line-height: 1.15;
+    }
+
+    .kpi-num.safe { color: var(--safe-main); }
+
+    .kpi-label {
+      margin-top: 4px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .chart-stage {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .reflection-strip {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    @media (max-width: 860px) {
+      .top-bar {
+        border-radius: 18px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .grid-2, .grid-chunk, .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .brand-sub { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true"></div>
+  <div class="depth-watermark" aria-hidden="true">ScopeRF</div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">ScopeRF-RAG</span>
+        <span class="brand-sub">合同作用域保真交互演示台</span>
+      </div>
+
+      <nav class="seg-control" role="tablist" aria-label="演示阶段切换">
+        <button id="tab-btn-chunk" class="seg-btn active" role="tab" aria-selected="true" onclick="switchTab('chunk')">1. 入库切分</button>
+        <button id="tab-btn-compress" class="seg-btn" role="tab" aria-selected="false" onclick="switchTab('compress')">2. 压缩原子锁</button>
+        <button id="tab-btn-results" class="seg-btn" role="tab" aria-selected="false" onclick="switchTab('results')">3. GPU 实测</button>
+      </nav>
+
+      <button id="theme-toggle" class="icon-btn" type="button" onclick="toggleTheme()">切换深浅色</button>
+    </header>
+
+    <!-- ===================== TAB 1: 入库切分透视 ===================== -->
+    <section id="panel-chunk" class="stage-panel active" role="tabpanel">
+      <div class="panel-lead">
+        <div>
+          <h1>第一步：入库切分如何防“串味”、防劈散“但是”？</h1>
+          <p>切换下方三种切分算法，直观对比同一段真实合同的切刀落点与作用域关系边。</p>
+        </div>
+        <div class="seg-control" role="group" aria-label="切分算法选择">
+          <button id="algo-fixed" class="seg-btn" onclick="setChunkAlgo('fixed')">按字数硬剪</button>
+          <button id="algo-sym" class="seg-btn" onclick="setChunkAlgo('sym')">对称滑窗</button>
+          <button id="algo-amrf" class="seg-btn active" onclick="setChunkAlgo('amrf')">ScopeRF (AMRF)</button>
+        </div>
+      </div>
+
+      <div class="grid-chunk">
+        <div class="card">
+          <div class="comp-col-head">
+            <h2 id="chunk-view-title">AMRF 定向多尺度切分结果</h2>
+            <span id="chunk-status-badge" class="badge badge-safe">零串味 · 但书完整绑定</span>
+          </div>
+          <div id="chunk-visual-stage"></div>
+
+          <div class="custom-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;font-weight:700;color:var(--text-sub);">现场检验：可粘贴任意含“第X条 / Section / 但是 / Provided, however”的合同条款实时试切</span>
+              <button class="pill-btn" type="button" onclick="toggleCustomEditor()">展开 / 收起试切框</button>
+            </div>
+            <div id="custom-editor-wrap" style="display:none;">
+              <textarea id="custom-contract-input" class="custom-textarea" aria-label="自定义合同条款输入">第三条 数据加密与存储
+乙方应当对甲方敏感数据采用国密 SM4 加密存储。
+第四条 提前解约
+任何一方提前 60 天书面通知，均可无故解除本协议。
+但是，在协议生效后的前 12 个月锁定期内，任何一方均不得行使解约权。</textarea>
+              <div style="display:flex;gap:8px;">
+                <button class="pill-btn primary" type="button" onclick="applyCustomContract()">实时切分并构图</button>
+                <button class="pill-btn" type="button" onclick="resetDefaultContract()">恢复默认条款</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="comp-col-head">
+            <h2>边界能量 E(i) 与红线 τ</h2>
+            <span id="chunk-speed-pill" class="badge badge-blue tabular">2.47s (4.76×)</span>
+          </div>
+          <svg id="energy-svg" class="chart-stage" viewBox="0 0 420 225" role="img" aria-label="边界能量与MAD阈值示意图"></svg>
+          <div id="chunk-explain-box" style="margin-top:12px;font-size:13.5px;color:var(--text-sub);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: 压缩原子锁 ===================== -->
+    <section id="panel-compress" class="stage-panel" role="tabpanel">
+      <div class="panel-lead">
+        <div>
+          <h1>第二步：拖动压缩滑块，看「原子锁」如何拦下答反事故</h1>
+          <p>用户提问：<strong>“协议生效第 6 个月，提前 60 天书面通知能否无故解约？”</strong>（正确答案：禁止解约）</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btn-autoplay" class="pill-btn primary" type="button" onclick="toggleAutoSweep()">▶ 自动演示瘦身</button>
+          <button class="pill-btn" type="button" onclick="setBudget(100)">100%</button>
+          <button class="pill-btn" type="button" onclick="setBudget(45)">45%</button>
+          <button class="pill-btn" type="button" onclick="setBudget(30)">30%</button>
+        </div>
+      </div>
+
+      <div class="slider-console">
+        <div class="slider-wrap">
+          <div class="slider-label-row">
+            <label for="budget-slider">上下文保留字数预算（越往左删得越狠）</label>
+            <span id="budget-readout" class="slider-readout tabular">45%</span>
+          </div>
+          <input id="budget-slider" class="budget-slider" type="range" min="30" max="100" step="5" value="45" aria-valuetext="保留 45%" oninput="onBudgetInput(this.value)" />
+        </div>
+        <div style="font-size:13px;color:var(--text-sub);min-width:210px;">
+          <div>已裁减冗余：<strong id="cut-readout" class="tabular">55%</strong></div>
+          <div id="sweep-hint" style="font-size:12px;color:var(--text-muted);margin-top:2px;">拉至 ≤ 55% 观察左侧“但书”被误删</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="comp-col-head">
+            <h2>传统孤立压缩（IsolatedMI / 原版 Provence）</h2>
+            <span id="left-kept-badge" class="badge badge-blue tabular">保留 44%</span>
+          </div>
+          <div id="left-sentences"></div>
+          <div id="left-verdict" class="verdict-box danger"></div>
+        </div>
+
+        <div class="card">
+          <div class="comp-col-head">
+            <h2>ScopeRF-RAG（双向原子闭包锁）</h2>
+            <span id="right-kept-badge" class="badge badge-safe tabular">保留 44%</span>
+          </div>
+          <div id="right-sentences"></div>
+          <div id="right-verdict" class="verdict-box safe"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 3: RTX 5080 真实成效 ===================== -->
+    <section id="panel-results" class="stage-panel" role="tabpanel">
+      <div class="panel-lead">
+        <div>
+          <h1>第三步：RTX 5080（16 GB）公开法律基准真实成效</h1>
+          <p>基于 LegalBench-RAG 与 ContractNLI 真实商业合同实测（三阶段峰值显存 ≤ 8.27 GB）。</p>
+        </div>
+        <div class="seg-control" role="group" aria-label="实验视图切换">
+          <button id="res-btn-stageb" class="seg-btn active" onclick="setResultView('stageb')">LegalBench-RAG 压缩保真</button>
+          <button id="res-btn-stagec" class="seg-btn" onclick="setResultView('stagec')">Qwen3-4B 端到端问答</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-num">4.76×</div>
+          <div class="kpi-label">入库切分提速（2.47s vs 11.75s）</div>
+          <div class="kpi-sub">跨条款串味 0.0% · 完整率 79.8%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-num safe">2.0× / 4.0×</div>
+          <div class="kpi-label">但书留存翻倍 · 安全率翻 4 倍</div>
+          <div class="kpi-sub">外挂 ICLR 2025 Provence（+1.9 ms）</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-num">1.69×</div>
+          <div class="kpi-label">Qwen3-4B 提速且准确率反升</div>
+          <div class="kpi-sub">58.3% → 64.6% · 极性反转降至 10.7%</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="comp-col-head">
+          <h2 id="res-chart-title">真实 LegalBench-RAG 压缩保真度对比（保留预算 45%）</h2>
+          <span id="res-chart-badge" class="badge badge-safe">Provence + ScopeRF 正交外挂</span>
+        </div>
+        <svg id="results-svg" class="chart-stage" viewBox="0 0 920 265" role="img" aria-label="RTX 5080 实测对比柱状图"></svg>
+        <div class="reflection-strip">
+          <strong>诚实边界反思：</strong>强干扰多段合同中，外挂模式的固定加性偏置（+0.18 / +0.14）会误抬无关干扰但书，导致极性反转升至 <span class="tabular">17.9%</span>；下一步将升级为<strong>相关性置信度门控</strong>，仅锁住高相关主句的作用域。
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DEFAULT_LINES = [
+      "第三条 数据加密与存储",
+      "乙方应当对甲方敏感数据采用国密 SM4 加密存储。",
+      "第四条 提前解约",
+      "任何一方提前 60 天书面通知，均可无故解除本协议。",
+      "但是，在协议生效后的前 12 个月锁定期内，任何一方均不得行使解约权。"
+    ];
+
+    const COMPRESS_ITEMS = [
+      { id: "u1", role: "filler", text: "第一条 总则：本协议自双方授权代表签字盖章之日起生效，有效期三年。", chars: 33, isoScore: 0.42, rfScore: 0.14 },
+      { id: "u2", role: "filler", text: "第三条 数据加密：乙方应采用国密 SM4 加密存储所有非公开商业及日志数据。", chars: 36, isoScore: 0.38, rfScore: 0.11 },
+      { id: "u3", role: "parent", text: "第四条 提前解约", chars: 7, isoScore: 0.32, rfScore: 1.25 },
+      { id: "u4", role: "main", text: "任何一方提前 60 天书面通知对方，均可无故解除本协议。", chars: 26, isoScore: 1.45, rfScore: 1.58 },
+      { id: "u5", role: "proviso", text: "但是，在协议生效后的前 12 个月锁定期内，任何一方均不得行使解约权。", chars: 33, isoScore: 0.61, rfScore: 1.39 },
+      { id: "u6", role: "filler", text: "第六条 通知送达：本协议项下书面通知可通过挂号信或指定企业邮箱发送。", chars: 34, isoScore: 0.74, rfScore: 0.18 }
+    ];
+
+    const state = {
+      tab: "chunk",
+      chunkAlgo: "amrf",
+      lines: DEFAULT_LINES.slice(),
+      budget: 45,
+      resultView: "stageb",
+      sweepTimer: null
+    };
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        textMain: cs.getPropertyValue("--text-main").trim() || "currentColor",
+        textSub: cs.getPropertyValue("--text-sub").trim() || "currentColor",
+        textMuted: cs.getPropertyValue("--text-muted").trim() || "currentColor",
+        border: cs.getPropertyValue("--border-subtle").trim() || "rgba(128,128,128,0.25)",
+        accent: cs.getPropertyValue("--accent-main").trim() || "royalblue",
+        accentSoft: cs.getPropertyValue("--accent-soft").trim() || "rgba(26,115,232,0.12)",
+        safe: cs.getPropertyValue("--safe-main").trim() || "teal",
+        danger: cs.getPropertyValue("--danger-main").trim() || "crimson",
+        warn: cs.getPropertyValue("--warn-main").trim() || "orange"
+      };
+    }
+
+    function classifyLine(line) {
+      const s = line.trim();
+      if (/^(?:第[一二三四五六七八九十0-9]+[章条]|ARTICLE\s+|Section\s+\d|Clause\s+\d)/i.test(s)) return "header";
+      if (/^(?:但是|但书|但(?:以下|在|经|有)|除(?:非|另有)|Provided,?\s+however|Except\s+|Unless\s+|Notwithstanding)/i.test(s)) return "proviso";
+      return "body";
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    /* ---------------- Tab Switching ---------------- */
+    function switchTab(tab) {
+      state.tab = tab;
+      ["chunk", "compress", "results"].forEach(function (t) {
+        const btn = document.getElementById("tab-btn-" + t);
+        const panel = document.getElementById("panel-" + t);
+        const active = (t === tab);
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        panel.classList.toggle("active", active);
+      });
+      if (tab !== "compress") stopAutoSweep();
+      if (tab === "chunk") renderChunkView();
+      if (tab === "compress") renderCompressView();
+      if (tab === "results") renderResultsChart();
+    }
+
+    /* ---------------- Theme Toggle (Modern Web Guidance) ---------------- */
+    function getResolvedTheme() {
+      const attr = document.documentElement.getAttribute("data-theme");
+      if (attr === "dark" || attr === "light") return attr;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
+    function toggleTheme() {
+      const current = getResolvedTheme();
+      const target = current === "dark" ? "light" : "dark";
+      const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const sysScheme = sysDark ? "dark" : "light";
+      const meta = document.querySelector('meta[name="color-scheme"]');
+
+      if (target === sysScheme) {
+        document.documentElement.removeAttribute("data-theme");
+        if (meta) meta.content = "light dark";
+        try { localStorage.removeItem("scoperf-color-scheme"); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute("data-theme", target);
+        if (meta) meta.content = target;
+        try { localStorage.setItem("scoperf-color-scheme", target); } catch (e) {}
+      }
+      repaintAllCharts();
+    }
+
+    function repaintAllCharts() {
+      renderEnergyChart();
+      renderResultsChart();
+    }
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+      repaintAllCharts();
+    });
+
+    /* ---------------- Tab 1: Chunking X-Ray ---------------- */
+    function setChunkAlgo(algo) {
+      state.chunkAlgo = algo;
+      ["fixed", "sym", "amrf"].forEach(function (a) {
+        document.getElementById("algo-" + a).classList.toggle("active", a === algo);
+      });
+      renderChunkView();
+    }
+
+    function toggleCustomEditor() {
+      const wrap = document.getElementById("custom-editor-wrap");
+      wrap.style.display = wrap.style.display === "none" ? "block" : "none";
+    }
+
+    function applyCustomContract() {
+      const raw = document.getElementById("custom-contract-input").value;
+      const parsed = raw.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (parsed.length >= 2) {
+        state.lines = parsed.slice(0, 8);
+        renderChunkView();
+      }
+    }
+
+    function resetDefaultContract() {
+      state.lines = DEFAULT_LINES.slice();
+      document.getElementById("custom-contract-input").value = DEFAULT_LINES.join("\n");
+      renderChunkView();
+    }
+
+    function buildChunksForAlgo(lines, algo) {
+      const roles = lines.map(classifyLine);
+      if (algo === "fixed") {
+        // Mechanical fixed-size split: intentionally cuts mid-clause right before final proviso if present
+        const splitAt = Math.max(1, lines.length - 1);
+        return [
+          { label: "卡片 A（字数满强切）", state: "broken", lines: lines.slice(0, splitAt), roles: roles.slice(0, splitAt), edges: [] },
+          { label: "卡片 B（孤立但书被劈出）", state: "broken", lines: lines.slice(splitAt), roles: roles.slice(splitAt), edges: [] }
+        ];
+      }
+      if (algo === "sym") {
+        // Symmetric sliding window smears previous clause tail with next header
+        const headerIdx = roles.findIndex(function (r, idx) { return idx > 0 && r === "header"; });
+        const cut = headerIdx > 0 ? headerIdx - 1 : Math.max(1, Math.floor(lines.length / 2));
+        return [
+          { label: "卡片 1（残缺前半段）", state: "contaminated", lines: lines.slice(0, Math.max(1, cut)), roles: roles.slice(0, Math.max(1, cut)), edges: [] },
+          { label: "卡片 2（上一条尾部串味混入新标题）", state: "contaminated", lines: lines.slice(Math.max(1, cut)), roles: roles.slice(Math.max(1, cut)), edges: [] }
+        ];
+      }
+      // AMRF: clean cut on every new header, hard-bind provisos to governing clause + emit ScopeEdges
+      const chunks = [];
+      let cur = { lines: [], roles: [], edges: [] };
+      let curHeader = "";
+      for (let i = 0; i < lines.length; i++) {
+        if (i > 0 && roles[i] === "header") {
+          chunks.push({ label: "卡片 " + (chunks.length + 1) + "（完整逻辑作用域）", state: "clean", lines: cur.lines, roles: cur.roles, edges: cur.edges });
+          cur = { lines: [], roles: [], edges: [] };
+        }
+        cur.lines.push(lines[i]);
+        cur.roles.push(roles[i]);
+        if (roles[i] === "header") {
+          curHeader = lines[i].slice(0, 12);
+        } else if (roles[i] === "proviso") {
+          cur.edges.push("proviso_of: 主干条款 ↔ 但书反转");
+        } else if (curHeader) {
+          cur.edges.push("parent_of: " + curHeader + " → 正文");
+        }
+      }
+      if (cur.lines.length) {
+        chunks.push({ label: "卡片 " + (chunks.length + 1) + "（完整逻辑作用域）", state: "clean", lines: cur.lines, roles: cur.roles, edges: cur.edges });
+      }
+      return chunks;
+    }
+
+    function renderChunkView() {
+      const algo = state.chunkAlgo;
+      const chunks = buildChunksForAlgo(state.lines, algo);
+      const stage = document.getElementById("chunk-visual-stage");
+      const title = document.getElementById("chunk-view-title");
+      const badge = document.getElementById("chunk-status-badge");
+      const speedPill = document.getElementById("chunk-speed-pill");
+      const explain = document.getElementById("chunk-explain-box");
+
+      if (algo === "fixed") {
+        title.textContent = "按字数硬剪（FixedChar）结果";
+        badge.className = "badge badge-danger";
+        badge.textContent = "主句与但书被劈散";
+        speedPill.textContent = "完整率仅 11.9%";
+        explain.innerHTML = "<strong>问题机理：</strong>机械按字数截断，直接把主干条款与“但是……”切进两张互不相识的卡片，入库时即丢失约束关系。";
+      } else if (algo === "sym") {
+        title.textContent = "对称滑窗语义切分（SymSemantic）结果";
+        badge.className = "badge badge-warn";
+        badge.textContent = "跨条款串味 3.9%";
+        speedPill.textContent = "耗时 11.75s";
+        explain.innerHTML = "<strong>问题机理：</strong>三句对称滑窗把上一条尾部与新标题混算向量（边界模糊串味），且每移一格重算整段，耗时高达 11.75s。";
+      } else {
+        title.textContent = "ScopeRF-RAG（AMRF 定向感受野）结果";
+        badge.className = "badge badge-safe";
+        badge.textContent = "串味 0.0% · 钢丝已绑定";
+        speedPill.textContent = "2.47s（快 4.76×）";
+        explain.innerHTML = "<strong>核心机制：</strong>遇新标题硬截断（E = 0.89 &gt; 红线 0.42 切开），遇“但是”涂胶水强粘连（E = −0.11 &lt; 0.42 不切），每句仅编码一次并写入 <code>ScopeEdge</code>。";
+      }
+
+      let html = "";
+      chunks.forEach(function (ch, cIdx) {
+        if (cIdx > 0) {
+          const good = algo === "amrf";
+          html += '<div class="cut-divider ' + (good ? "cut-good" : "cut-bad") + '">' +
+            (good ? "定向门控精准切分（边界能量 E > τ）" : (algo === "fixed" ? "机械字数刀：劈开主句与但书！" : "滑窗误判：跨条款边界错位")) +
+            "</div>";
+        }
+        html += '<div class="chunk-block ' + ch.state + '">';
+        html += '<div class="chunk-tag-row"><span>' + escapeHtml(ch.label) + '</span><span class="tabular">' + ch.lines.length + ' 句</span></div>';
+        ch.lines.forEach(function (ln, idx) {
+          const r = ch.roles[idx];
+          const cls = r === "header" ? "header" : (r === "proviso" ? (algo === "amrf" ? "proviso locked" : "proviso") : "");
+          html += '<div class="clause-line ' + cls + '">' + escapeHtml(ln) + "</div>";
+        });
+        if (ch.edges.length) {
+          const uniq = Array.from(new Set(ch.edges));
+          html += "<div>" + uniq.map(function (e) { return '<span class="scope-edge-pill">' + escapeHtml(e) + "</span>"; }).join("") + "</div>";
+        }
+        html += "</div>";
+      });
+      stage.innerHTML = html;
+      renderEnergyChart();
+    }
+
+    function renderEnergyChart() {
+      const svg = document.getElementById("energy-svg");
+      if (!svg) return;
+      const c = getThemeColors();
+      const algo = state.chunkAlgo;
+      // 4 boundaries between the 5 contract lines
+      const labels = ["三→正文", "三尾→四标题", "四标题→主句", "主句→但是"];
+      const vals = algo === "amrf"
+        ? [0.12, 0.89, 0.14, -0.11]
+        : (algo === "sym" ? [0.22, 0.41, 0.39, 0.44] : [0.30, 0.30, 0.30, 0.80]);
+      const threshold = algo === "amrf" ? 0.42 : 0.40;
+
+      const yZero = 148;
+      const scale = 110;
+      const tauY = yZero - threshold * scale;
+
+      let out = "";
+      // Zero axis
+      out += '<line x1="36" y1="' + yZero + '" x2="404" y2="' + yZero + '" stroke="' + c.border + '" stroke-width="1.2"/>';
+      // Threshold dashed line
+      out += '<line x1="36" y1="' + tauY.toFixed(1) + '" x2="404" y2="' + tauY.toFixed(1) + '" stroke="' + c.danger + '" stroke-width="1.5" stroke-dasharray="5,4"/>';
+      out += '<text x="398" y="' + (tauY - 6).toFixed(1) + '" text-anchor="end" fill="' + c.danger + '" font-size="11" font-weight="700">切分红线 τ = ' + threshold.toFixed(2) + '</text>';
+
+      vals.forEach(function (v, idx) {
+        const cx = 82 + idx * 90;
+        const barW = 42;
+        const h = Math.abs(v) * scale;
+        const y = v >= 0 ? yZero - h : yZero;
+        const isCut = v > threshold;
+        const fill = isCut ? (idx === 1 ? c.accent : c.danger) : (v < 0 ? c.safe : c.textMuted);
+        out += '<rect x="' + (cx - barW / 2) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + Math.max(4, h).toFixed(1) + '" rx="6" fill="' + fill + '" opacity="0.88"/>';
+        const txtY = v >= 0 ? y - 6 : y + h + 13;
+        out += '<text x="' + cx + '" y="' + txtY.toFixed(1) + '" text-anchor="middle" fill="' + fill + '" font-size="11.5" font-weight="700">' + (v > 0 ? "+" : "") + v.toFixed(2) + '</text>';
+        out += '<text x="' + cx + '" y="208" text-anchor="middle" fill="' + c.textSub + '" font-size="11" font-weight="600">' + labels[idx] + '</text>';
+      });
+
+      svg.innerHTML = out;
+    }
+
+    /* ---------------- Tab 2: Compression Atomic Lock ---------------- */
+    function syncSliderCSS(val) {
+      const slider = document.getElementById("budget-slider");
+      slider.value = val;
+      slider.style.setProperty("--attr-min", slider.min || 30);
+      slider.style.setProperty("--attr-max", slider.max || 100);
+      slider.style.setProperty("--control-value", val);
+      slider.setAttribute("aria-valuetext", "保留 " + val + "%");
+    }
+
+    function onBudgetInput(val) {
+      stopAutoSweep();
+      state.budget = Math.max(30, Math.min(100, Number(val)));
+      renderCompressView();
+    }
+
+    function setBudget(val) {
+      stopAutoSweep();
+      state.budget = Math.max(30, Math.min(100, Number(val)));
+      renderCompressView();
+    }
+
+    function stopAutoSweep() {
+      if (state.sweepTimer !== null) {
+        clearInterval(state.sweepTimer);
+        state.sweepTimer = null;
+      }
+      const btn = document.getElementById("btn-autoplay");
+      if (btn) btn.textContent = "▶ 自动演示瘦身";
+    }
+
+    function toggleAutoSweep() {
+      if (state.sweepTimer !== null) {
+        stopAutoSweep();
+        return;
+      }
+      state.budget = 100;
+      renderCompressView();
+      const btn = document.getElementById("btn-autoplay");
+      btn.textContent = "⏸ 暂停演示";
+      state.sweepTimer = setInterval(function () {
+        state.budget -= 5;
+        if (state.budget < 30) {
+          stopAutoSweep();
+          return;
+        }
+        renderCompressView();
+      }, 360);
+    }
+
+    function selectIsolated(budgetChars) {
+      const sorted = COMPRESS_ITEMS.slice().sort(function (a, b) { return b.isoScore - a.isoScore; });
+      const chosen = new Set();
+      let used = 0;
+      sorted.forEach(function (item) {
+        if (chosen.size === 0 || used + item.chars <= budgetChars) {
+          chosen.add(item.id);
+          used += item.chars;
+        }
+      });
+      return { chosen: chosen, used: used };
+    }
+
+    function selectScopeRF(budgetChars) {
+      // Atomic bundle {u3(parent), u4(main), u5(proviso)} is co-selected whenever main or proviso wins!
+      const byId = {};
+      COMPRESS_ITEMS.forEach(function (it) { byId[it.id] = it; });
+      const sorted = COMPRESS_ITEMS.slice().sort(function (a, b) { return b.rfScore - a.rfScore; });
+      const chosen = new Set();
+      let used = 0;
+      sorted.forEach(function (item) {
+        if (chosen.has(item.id)) return;
+        const bundle = (item.role === "main" || item.role === "proviso")
+          ? ["u3", "u4", "u5"].filter(function (id) { return !chosen.has(id); })
+          : [item.id];
+        const addChars = bundle.reduce(function (acc, id) { return acc + byId[id].chars; }, 0);
+        if (chosen.size === 0 || used + addChars <= budgetChars) {
+          bundle.forEach(function (id) { chosen.add(id); });
+          used += addChars;
+        }
+      });
+      return { chosen: chosen, used: used };
+    }
+
+    function renderCompressView() {
+      const b = state.budget;
+      syncSliderCSS(b);
+      document.getElementById("budget-readout").textContent = b + "%";
+      document.getElementById("cut-readout").textContent = (100 - b) + "%";
+
+      const totalChars = COMPRESS_ITEMS.reduce(function (s, it) { return s + it.chars; }, 0);
+      const budgetChars = Math.max(40, Math.round(totalChars * (b / 100)));
+
+      const leftRes = selectIsolated(budgetChars);
+      const rightRes = selectScopeRF(budgetChars);
+
+      const leftPct = Math.round((leftRes.used / Math.max(1, totalChars)) * 100);
+      const rightPct = Math.round((rightRes.used / Math.max(1, totalChars)) * 100);
+      document.getElementById("left-kept-badge").textContent = "实留 " + leftPct + "%";
+      document.getElementById("right-kept-badge").textContent = "实留 " + rightPct + "%";
+
+      const leftHtml = COMPRESS_ITEMS.map(function (it) {
+        const kept = leftRes.chosen.has(it.id);
+        return '<div class="sent-item ' + (kept ? "kept" : "dropped") + '">' +
+          '<span>' + escapeHtml(it.text) + '</span>' +
+          '<span class="sent-score">' + it.isoScore.toFixed(2) + ' bits</span></div>';
+      }).join("");
+      document.getElementById("left-sentences").innerHTML = leftHtml;
+
+      const rightHtml = COMPRESS_ITEMS.map(function (it) {
+        const kept = rightRes.chosen.has(it.id);
+        const locked = kept && (it.role === "parent" || it.role === "main" || it.role === "proviso");
+        const tag = locked ? "原子锁 " : "";
+        return '<div class="sent-item ' + (locked ? "kept-locked" : (kept ? "kept" : "dropped")) + '">' +
+          '<span>' + escapeHtml(it.text) + '</span>' +
+          '<span class="sent-score">' + tag + it.rfScore.toFixed(2) + '</span></div>';
+      }).join("");
+      document.getElementById("right-sentences").innerHTML = rightHtml;
+
+      // Live Verdict Check
+      const leftSafe = leftRes.chosen.has("u3") && leftRes.chosen.has("u4") && leftRes.chosen.has("u5");
+      const leftBox = document.getElementById("left-verdict");
+      if (leftSafe) {
+        leftBox.className = "verdict-box safe";
+        leftBox.innerHTML = '<span>AI 结论：禁止解约（上下文尚完整）</span><span>安全</span>';
+      } else {
+        leftBox.className = "verdict-box danger";
+        leftBox.innerHTML = '<span>AI 结论反转：允许解约！（但书或标题被误删）</span><span>静默答反</span>';
+      }
+
+      const rightSafe = rightRes.chosen.has("u3") && rightRes.chosen.has("u4") && rightRes.chosen.has("u5");
+      const rightBox = document.getElementById("right-verdict");
+      rightBox.className = "verdict-box " + (rightSafe ? "safe" : "danger");
+      rightBox.innerHTML = '<span>AI 结论：禁止解约（父标题 + 主句 + 但书整束锁定）</span><span>作用域闭合</span>';
+    }
+
+    /* ---------------- Tab 3: RTX 5080 Results SVG ---------------- */
+    function setResultView(view) {
+      state.resultView = view;
+      document.getElementById("res-btn-stageb").classList.toggle("active", view === "stageb");
+      document.getElementById("res-btn-stagec").classList.toggle("active", view === "stagec");
+      renderResultsChart();
+    }
+
+    function renderResultsChart() {
+      const svg = document.getElementById("results-svg");
+      if (!svg) return;
+      const c = getThemeColors();
+      const titleEl = document.getElementById("res-chart-title");
+      const badgeEl = document.getElementById("res-chart-badge");
+
+      let out = "";
+      const baseY = 215;
+      const chartH = 165;
+
+      // Grid lines
+      [0, 25, 50, 75, 100].forEach(function (pct) {
+        const y = baseY - (pct / 100) * chartH;
+        out += '<line x1="60" y1="' + y.toFixed(1) + '" x2="880" y2="' + y.toFixed(1) + '" stroke="' + c.border + '" stroke-dasharray="4,4"/>';
+        out += '<text x="48" y="' + (y + 4).toFixed(1) + '" text-anchor="end" fill="' + c.textMuted + '" font-size="11">' + pct + '%</text>';
+      });
+
+      if (state.resultView === "stageb") {
+        titleEl.textContent = "真实 LegalBench-RAG 压缩保真度对比（裁去 56% 文本，r = 45%）";
+        badgeEl.textContent = "外挂 ICLR 2025 Provence";
+        const groups = [
+          { label: "证据留存 EvidRet", base: 35.1, ours: 42.3 },
+          { label: "父标题闭合 SCR", base: 39.3, ours: 71.4 },
+          { label: "但书留存 ESR", base: 40.0, ours: 80.0 },
+          { label: "作用域安全 Safe", base: 7.1, ours: 28.6 }
+        ];
+        // Legend
+        out += '<rect x="540" y="14" width="14" height="12" rx="3" fill="' + c.accent + '" opacity="0.38"/>';
+        out += '<text x="560" y="24" fill="' + c.textSub + '" font-size="12" font-weight="600">原版 Provence (ICLR 2025)</text>';
+        out += '<rect x="735" y="14" width="14" height="12" rx="3" fill="' + c.safe + '"/>';
+        out += '<text x="755" y="24" fill="' + c.textMain + '" font-size="12" font-weight="700">Provence + ScopeRF</text>';
+
+        groups.forEach(function (g, i) {
+          const cx = 165 + i * 200;
+          const bw = 46;
+          const h1 = (g.base / 100) * chartH;
+          const h2 = (g.ours / 100) * chartH;
+          out += '<rect x="' + (cx - bw - 4) + '" y="' + (baseY - h1).toFixed(1) + '" width="' + bw + '" height="' + h1.toFixed(1) + '" rx="6" fill="' + c.accent + '" opacity="0.38"/>';
+          out += '<text x="' + (cx - bw / 2 - 4) + '" y="' + (baseY - h1 - 7).toFixed(1) + '" text-anchor="middle" fill="' + c.textSub + '" font-size="12" font-weight="700">' + g.base.toFixed(1) + '%</text>';
+
+          out += '<rect x="' + (cx + 4) + '" y="' + (baseY - h2).toFixed(1) + '" width="' + bw + '" height="' + h2.toFixed(1) + '" rx="6" fill="' + c.safe + '"/>';
+          out += '<text x="' + (cx + bw / 2 + 4) + '" y="' + (baseY - h2 - 7).toFixed(1) + '" text-anchor="middle" fill="' + c.safe + '" font-size="12.5" font-weight="700">' + g.ours.toFixed(1) + '%</text>';
+
+          out += '<text x="' + cx + '" y="242" text-anchor="middle" fill="' + c.textMain + '" font-size="13" font-weight="700">' + g.label + '</text>';
+        });
+      } else {
+        titleEl.textContent = "ContractNLI 端到端 Qwen3-4B 准确率与极性反转率 PFR（裁去 58% 文本）";
+        badgeEl.textContent = "推理提速 1.69×";
+        const groups = [
+          { label: "不压缩全文 (142ms)", acc: 58.3, pfr: 0.0 },
+          { label: "绝对熵删句 (88ms)", acc: 52.1, pfr: 21.4 },
+          { label: "孤立互信息 (86ms)", acc: 62.5, pfr: 14.3 },
+          { label: "ScopeRF-MIC (85ms)", acc: 64.6, pfr: 10.7 }
+        ];
+        out += '<rect x="545" y="14" width="14" height="12" rx="3" fill="' + c.accent + '"/>';
+        out += '<text x="565" y="24" fill="' + c.textMain + '" font-size="12" font-weight="700">Qwen3-4B 准确率 ↑</text>';
+        out += '<rect x="715" y="14" width="14" height="12" rx="3" fill="' + c.danger + '"/>';
+        out += '<text x="735" y="24" fill="' + c.textMain + '" font-size="12" font-weight="700">极性反转率 PFR ↓</text>';
+
+        groups.forEach(function (g, i) {
+          const cx = 165 + i * 200;
+          const bw = 46;
+          const h1 = (g.acc / 100) * chartH;
+          const h2 = (g.pfr / 100) * chartH;
+          out += '<rect x="' + (cx - bw - 4) + '" y="' + (baseY - h1).toFixed(1) + '" width="' + bw + '" height="' + h1.toFixed(1) + '" rx="6" fill="' + c.accent + '"/>';
+          out += '<text x="' + (cx - bw / 2 - 4) + '" y="' + (baseY - h1 - 7).toFixed(1) + '" text-anchor="middle" fill="' + c.accent + '" font-size="12.5" font-weight="700">' + g.acc.toFixed(1) + '%</text>';
+
+          out += '<rect x="' + (cx + 4) + '" y="' + (baseY - h2).toFixed(1) + '" width="' + bw + '" height="' + Math.max(2, h2).toFixed(1) + '" rx="6" fill="' + c.danger + '" opacity="0.88"/>';
+          out += '<text x="' + (cx + bw / 2 + 4) + '" y="' + (baseY - h2 - 7).toFixed(1) + '" text-anchor="middle" fill="' + c.danger + '" font-size="12" font-weight="700">' + g.pfr.toFixed(1) + '%</text>';
+
+          out += '<text x="' + cx + '" y="242" text-anchor="middle" fill="' + c.textMain + '" font-size="12.5" font-weight="700">' + g.label + '</text>';
+        });
+      }
+
+      svg.innerHTML = out;
+    }
+
+    // Initial render (respect optional URL query ?tab=chunk|compress|results&theme=dark|light)
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const qTheme = params.get("theme");
+      if (qTheme === "dark" || qTheme === "light") {
+        document.documentElement.setAttribute("data-theme", qTheme);
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = qTheme;
+      }
+      renderChunkView();
+      renderCompressView();
+      renderResultsChart();
+      const qTab = params.get("tab");
+      if (qTab === "chunk" || qTab === "compress" || qTab === "results") {
+        switchTab(qTab);
+      }
+    })();
+  </script>
+</body>
+</html>

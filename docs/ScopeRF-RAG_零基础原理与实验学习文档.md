@@ -1,6 +1,6 @@
-# ScopeRF-RAG 零基础原理、程序执行流与 RTX 5080 实证学习文档
+# ScopeRF-RAG 零基础原理、核心算法与 RTX 5080 实证学习指南
 
-> 本文档面向希望从零透彻掌握 **作用域保真统一局部感受野检索增强框架（ScopeRF-RAG）** 的科研初学者，严格遵循“零前置假设、公式剥洋葱、代码到科学全链路走查、实验数字因果归因”写作规范。文内所有实测数据均采自 **NVIDIA GeForce RTX 5080 Laptop GPU（16 GB 显存）** 在 WSL（Windows Subsystem for Linux，Windows 下的 Linux 子系统）环境内的真实运行结果。
+本文档基于项目最终结题报告编写，面向具备基础计算机思维、但不熟悉自然语言处理细节的读者，从“为什么大模型读长文档必须切分向量”讲起，一步步拆透 **作用域保真统一局部感受野检索增强框架（ScopeRF-RAG）** 的核心问题、三大算法公式、真实显卡实测数据与负结果反思。
 
 ## 术语对照
 
@@ -13,11 +13,12 @@
 | MI | Mutual Information | 互信息 |
 | MAD | Median Absolute Deviation | 中位数绝对偏差 |
 | RRF | Reciprocal Rank Fusion | 倒数秩融合 |
+| BM25 | Best Matching 25 | 经典概率关键词检索算法 |
 | SCR | Scope-Closure Rate | 作用域闭合率（父条款锚点留存率） |
 | ESR | Exception Survival Rate | 但书与例外条款留存率 |
 | PFR | Polarity-Flip Rate | 压缩致真值极性反转率 |
 | NLI | Natural Language Inference | 自然语言推理 |
-| OOD | Out-of-Domain | 超纲/域外查询 |
+| OOD | Out-of-Domain | 超纲或域外查询 |
 | VRAM | Video Random Access Memory | 显卡显存 |
 | BF16 | Brain Floating Point 16-bit | 脑浮点 16 位精度 |
 | SOTA | State of the Art | 当前国际最先进水平 |
@@ -25,185 +26,237 @@
 
 ---
 
-## 一、 核心问题与科学原理四步闭环
+## 一、 全局主线：我们在解决什么问题？用什么抽象思路解决？
 
-在法律合同与合规条款问答场景中，一套 RAG（Retrieval-Augmented Generation，检索增强生成）系统通常包含“文档切分 → 向量检索 → 上下文压缩 → 生成回答”四个阶段。为什么直接套用 2024–2026 年的 SOTA（State of the Art，当前国际最先进水平）组件仍然会在商业合同上翻车？下面通过科学原理四步闭环彻底讲透。
+### 1.1 全局总目标：为什么长文档问答必须做“切分—向量化—压缩”？
 
-### 方法全景定位（Identity → Why → How → Boundary）
+在企业合同库或法规制度问答中，哪怕现代 LLM（Large Language Model，大语言模型）号称支持几十万字的输入窗口，工程上也绝不能把整本合同书一口气塞进模型，原因有两条硬物理约束：
 
-1. **身份定位（它叫什么、解决什么问题、相对基线改了哪几块）**：
-   - 本项目提出 **ScopeRF-RAG（作用域保真统一局部感受野框架）**，专门解决高约束规范文本（如商业主服务协议、保密协议与数据合规条款）在检索增强流程中的 **静默作用域破坏（Silent Scope-Breaking，简称“删掉限定条件却看不出语法毛病的隐蔽错误”）**。
-   - 相对传统流水线，它改动了两处核心机理并用一条显式数据结构把两者缝合起来：入库期用 AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）切分器替代机械字符切分与对称滑窗语义切分，抽提条款间的父子与但书依赖边；推理期用 `ScopeRFMICompressor` 替代孤立删句压缩器，在压缩预算内强制执行父条款头与但书的双向原子闭合。
+1. **向量表征的信息稀释（榨汁机效应）**：计算机做语义检索时，需要把一段文字压缩成固定长度的数字坐标（例如 768 维的稠密向量，简称“向量化”）。如果你把整本几十页的合同揉成唯一一串坐标，就像把苹果、大蒜、青菜全塞进同一个榨汁机，榨出来的液体什么味道都有，但用户查具体某一条“提前解约期限”时，这串混合坐标和任何精准提问的距离都很远，根本捞不出来。
+2. **注意力计算开销与中间遗忘**：模型理解长文时，每个词都要和上下文所有其他词做关联计算，字数翻倍会导致计算量呈平方级 $O(n^2)$ 增长；而且超长上下文普遍存在“首尾记得清、中间容易忘（Lost in the Middle）”现象，召回的多段无关背景会严重稀释模型对关键条文的注意力。
 
-2. **第一性原理动机（原方案在统计与语言学上为什么必然失效）**：
-   - **切分侧的结构涂抹**：传统对称滑窗语义切分把 `[i-1, i, i+1]` 三句拼在一起算向量，相邻窗口共享两句话。当 `i` 是新条款标题（例如 `Section 4.1`）时，上一条款的尾部文字会跨界“渗入”新条款的局部感受野（就像把两道菜的汤汁倒进同一个碗里再尝味道），造成标题处的语义跳变被抹平；同时强制按 80% 分位数一刀切，在同构列表里会凭空制造伪断点。
-   - **压缩侧的局部短视**：无论是依靠 SLM（Small Language Model，小语言模型）逐句打分的孤立 MI（Mutual Information，互信息）压缩，还是 ICLR 2025 提出的联合重排剪枝器 `Provence`，它们在删句时都不知道“条款 4.1 的主干允许提前 60 天解约，但紧跟其后的 `Provided, however`（但是，锁定期 12 个月内不得解约）会彻底反转前一句的法律效力”。在 55%–70% 压缩压力下，只看单句相似度的压缩器极易留下主句、删掉但书或父条款头，导致下游 LLM（Large Language Model，大语言模型）自信满满地给出完全相反的合规判断。
+因此，标准 RAG（Retrieval-Augmented Generation，检索增强生成）系统采用类似**图书馆“索引卡片”**的四段式流水线：入库期把厚文档切分成主题单一的小卡片并转为向量坐标存进检索库，提问期按坐标与关键词多路捞出最相关的几张卡片，推理前把卡片里的废话压缩瘦身，最后交由大语言模型作答。
 
-3. **完整数学与算法机制（从入库到压缩的闭环传递）**：
-   - 入库期：`AMRFChunker` 对文档每个原子句做一次前向编码（称为 `Late-Pooling`，即延迟池化——先算好每句向量再在向量空间按权重叠加，避免把重叠窗口重复送进神经网络），利用非对称门控与微/宏双尺度余弦散度定位条款边界，同时无监督生成 `ScopeEdge`（作用域依赖边，记录“哪条标题管辖哪句正文”“哪条但书限制哪句主条款”）。
-   - 推理期：`ScopeRFMICompressor` 读取随片段一并检索出来的 `ScopeEdge`，在计算每句价值时把父条款头拉进联合条件互信息评估，并在贪心挑选入围句子时把“目标句 + 父条款头 + 绑定但书”打包成不可拆分的原子闭包束，从而在大幅裁减冗余字符的同时守住逻辑真值。
+### 1.2 上阶段遗留的核心痛点：法律合同上的“静默作用域破坏”
 
-4. **代价与诚实失败边界（收益条件、算力代价与负结果分析）**：
-   - **收益条件**：当文档具备显式层级标题（如 `Section / ARTICLE / 第X条`）与例外/否定约束（如 `Provided, however / Except / 但……除外`）时，作用域闭合能大幅拉升 SCR（Scope-Closure Rate，作用域闭合率）与 ESR（Exception Survival Rate，但书与例外条款留存率）。
-   - **负结果与适用边界**：在本次 RTX 5080 实测的 Stage C 中，我们在合成强干扰多段 NLI（Natural Language Inference，自然语言推理）测试集上发现，把固定的加性偏置（`+0.18` 约束加分、`+0.14` 但书加分）直接加到 `Provence` 的 `[0, 1]` 概率输出上时，会让无关干扰段里的但书反超相关主句，导致 `Provence+ScopeRF` 的 PFR（Polarity-Flip Rate，压缩致真值极性反转率）升至 `17.9%`（高于原版 `Provence` 的 `7.1%`）。这一负结果精确划定了当前版本的适用边界：外挂概率型剪枝器时不应使用无门槛固定加性偏置，后续应升级为“相关性置信度门控的乘性加权”。
+这套卡片流水线读普通百科文章效果不错，但在商业合同、保密协议与数据合规条例中却频繁翻车。因为在法律规范文本里，一条规定的真实效力不是由单句话决定的，而是由“**上位章节标题 + 主干权利义务 + 但书例外反转句 + 数值/否定约束**”四层作用域共同锁定的。看本项目双语沙盒里的真实条款《第四条 提前解约》：
+
+> **第四条 提前解约**  
+> （主干条款）任何一方提前 60 天书面通知对方，均可无故解除本协议。  
+> （反转但书）**但是**，在协议生效后的前 12 个月锁定期内，任何一方均**不得**行使无故提前解除权。
+
+当用户问“**协议生效第 6 个月，提前 60 天书面通知能否无故解约？**”时，传统流水线在两个环节接连埋雷：
+
+- **入库切分劈散或串味**：按固定字数硬剪（`FixedChar`），极易刚好在主干句和“但是”之间一刀剪断，把两句话分进互不相识的两张卡片；普通对称滑窗语义切分（`SymSemantic`）把前一句、当前句、后一句混在一起算向量，就像把两道菜的汤汁倒进同一个碗里尝味道，新条款开头被上一条尾部严重“串味”，且固定按 80% 分位数一刀切会在同构费率表或尺码表上制造伪断点。
+- **推理压缩局部短视**：无论是靠小语言模型逐句打分的孤立 MI（Mutual Information，互信息）压缩，还是 ICLR 2025 提出的联合重排剪枝器 `Provence`，在删掉一半以上文字时都不知道入库期哪句“但是”修饰哪句主干。它们常留下字面高度重合的主干句（“提前 60 天可解约”），把短小缺主语的父标题或但书删掉。最终大模型语气流畅、引文看似有据，却把“禁止解约”答成“允许解约”——这就是本项目要攻克的**静默作用域破坏（Silent Scope-Breaking，简称“删掉限定条件却看不出语法毛病的隐蔽答反错误”）**。
+
+表 1 将本项目放在 2024–2026 年国际前沿研究版图中做了定位对照。
+
+| 代表工作 | 所属环节 | 核心机制 | 在高约束法律场景下的主要缺口 |
+| :--- | :--- | :--- | :--- |
+| `FixedChar` / 机械递归切分 | 入库切分 | 按固定字符数与标点截断 | 频繁劈开主条款与但书、割裂嵌套条文 |
+| `SymSemantic` (`buffer=1, p=80`) | 入库切分 | 对称三句滑窗重编码 + 80% 死分位数 | 标题边界左右互染串味；滑窗重编码慢 |
+| Late Chunking (2024/2025) | 入库切分 | 长文先整体编码再按边界池化 | 缓解指代漂移，但未向压缩阶段传递作用域图 |
+| LumberChunker (EMNLP 2024) | 入库切分 | 迭代调用 LLM（Large Language Model，大语言模型）找叙事转折 | 面向小说叙事，成本高且未显式建模但书边 |
+| LLMLingua-2 (ACL 2024) | 上下文压缩 | 蒸馏词级分类器逐词删减 | 易误删短小但决定真值极性的否定词与限定头 |
+| Provence (ICLR 2025) | 重排与压缩 | DeBERTa-v3 单次前向联合重排与句级剪枝 | 速度快、通用问答强，但逐句剪枝缺乏作用域闭合 |
+| **ScopeRF-RAG（本项目）** | **切分 + 压缩联合** | **定向多尺度切分构图 + 作用域闭合子模压缩** | **打通入库结构图与推理压缩约束，并可免训练外挂 Provence** |
+
+### 1.3 本项目核心抽象解法：用“作用域局部感受野图”打通两头
+
+如果用一句话概括 **ScopeRF-RAG** 的核心思想，就是**打破“入库切分”和“推理压缩”各自为战的孤岛，让两者共享同一张条款依赖关系网**。
+
+```text
+原始合同文档 D = (u_1, ..., u_N)
+   │
+   ▼  [阶段一 · 入库切分] AMRF-Chunker（有方向感的切分 + 贴关系附签）
+      单次编码每句话 -> 左右非重叠双尺度对比 + 结构偏置 -> MAD 动态阈值切分
+      同步无监督写入两根“隐形钢丝” ScopeEdge：parent_of（父标题）、proviso_of（但书）
+   │
+   ▼  [检索期] HybridRRFRetriever（稠密向量 + BM25 关键词 + RRF k=60 融合召回 Top-K）
+   │
+   ▼  [阶段二 · 推理压缩] ScopeRF-MIC（或零训练外挂在 Provence 之上）
+      计算“父标题 + 候选句”联合条件互信息 -> 沿 ScopeEdge 构造双向原子闭包束
+      在字符预算 B 内做带 Jaccard 去冗余的背包贪心 -> 按原文序输出完整 <context>
+```
 
 ---
 
-## 二、 核心公式剥洋葱拆解与易混概念辨析
+## 二、 四问讲透三大核心算法与公式
 
-### 2.1 AMRF 边界能量与鲁棒 MAD 切分阈值
+下面沿着“**入库切分 → 混合检索 → 上下文压缩**”的因果链条，对本项目的三套核心公式逐一做“四问拆解”（是什么与零幽灵符号 → 为什么这样设计及反面推演 → 解决什么具体问题 → 对比数值手算与生活类比）。
 
-在 `src/scoperf/chunking/amrf_chunker.py` 中，相邻两个原子句 `i` 与 `i+1` 之间是否应该切开，由边界能量 $E(i)$ 与动态阈值 $\tau$ 共同决定：
+### 2.1 算法一：各向异性多尺度局部感受野切分（AMRF）
+
+为了在入库时既不让相邻条款串味、又不把主句和但书劈散，AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）把合同里的**每一句话或条文行**看作一个原子单元 $i$，用嵌入模型将其编码为 768 维归一化向量 $\mathbf{e}_i$，然后对每对相邻句子 $(i \mid i+1)$ 计算边界切分能量 $E(i)$ 与整篇动态红线 $\tau$：
 
 $$E(i) = \lambda D_{\text{fine}}(i) + (1 - \lambda) D_{\text{macro}}(i) + \gamma S_{\text{onset}}(i+1) - \eta S_{\text{bind}}(i, i+1)$$
 
 $$\tau = \max\Big(E_{\text{floor}}, \; \text{median}(E) + k \cdot 1.4826 \cdot \text{MAD}(E)\Big)$$
 
-> **零基础拆解：$E(i)$ 和 $\tau$ 到底在算什么？**
->
-> - **物理含义**：$E(i)$ 是第 `i` 句与第 `i+1` 句之间的“裂痕强度”（无量纲实数，越大说明两句话越不属于同一主题，越该在这里下刀切开）；$\tau$ 是整篇文档的“下刀红线”，只有裂痕强度超过红线才会切分。
-> - **公式分层拆解（由内而外）**：
->   1. **微尺度与宏尺度定向余弦散度 $D_{\text{fine}}(i), D_{\text{macro}}(i)$**：分别在边界左侧取半径 1 句、3 句，在右侧取半径 1 句、3 句（**左右完全不重叠**，彻底消除对称滑窗涂抹），计算 $1 - \cos(\mathbf{v}_L, \mathbf{v}_R)$。两者加权（默认 $\lambda = 0.60$）既能抓住局部话题突变，又不会被偶尔插进来的一句过渡语骗到。
->   2. **结构起始加分 $\gamma S_{\text{onset}}(i+1)$ 与绑定惩罚 $-\eta S_{\text{bind}}(i, i+1)$**：当第 `i+1` 句是新章节或新条款号时，$S_{\text{onset}} \in \{0.9, 1.0\}$ 主动拉高裂痕强度；当第 `i+1` 句是但书（如 `Provided, however`）或连续代码行时，$S_{\text{bind}} = 1.35$ 强力拉低裂痕强度（相当于涂上强力胶水），防止把但书和主句劈成两半。
->   3. **鲁棒阈值 $\tau$（基于 MAD（Median Absolute Deviation，中位数绝对偏差））**：先求整篇文档所有候选边界能量的中位数 $\text{median}(E)$，再求每个点偏离中位数的绝对差的中位数即 MAD（Median Absolute Deviation，中位数绝对偏差——比标准差抗极端值干扰强得多），乘以正态分布一致化常数 `1.4826`（把中位数偏差折算成等价标准差刻度）和倍数 $k=1.15$，最后与底线 $E_{\text{floor}}=0.38$ 取最大值。
-> - **数值速览（代入真实法律合同的 3 类典型位置）**：
->
->   | 边界场景 | 语义散度加权 | 结构加分/胶水扣分 | 最终 $E(i)$ | 与红线 $\tau \approx 0.42$ 比较 | 切分动作 |
->   |---|---:|---:|---:|---|---|
->   | `Section 4.1` 尾部 → `Section 4.2` 标题 | `0.48` | `+0.405`（新条款起始） | `0.885` | `0.885 > 0.42` | 精准切开 |
->   | `Section 4.1` 解约主句 → `Provided, however` 但书 | `0.36` | `-0.473`（但书强绑定） | `-0.113` | `-0.113 < 0.42` | 牢牢粘连不切 |
->   | 尺码表相邻同构规则行 | `0.09` | `-0.175`（同构规则绑定） | `-0.085` | `-0.085 < 0.38` | 不产生伪断点 |
->
-> - **生活类比**：传统 80% 分位数切分像一把死板的裁纸机，哪怕拿来的是一整张不能剪开的支票，它也要挑最弱的地方硬剪两刀；而带 $E_{\text{floor}}$ 底线与但书胶水项的 AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）像一位老练的法务助理，遇到新章节干脆翻页，遇到“但是……除外”立刻用回形针把两句话别在一起。
-> - **常见疑问**：*为什么用 `Late-Pooling` 向量叠加能比滑窗重编码快 4.76 倍？* 因为传统滑窗每移动 1 句都要把 3 句拼接成一个长串重新送进神经网络推理一次，总编码字数放大 3 倍以上；而单次编码先算好每句的归一化向量，多尺度窗口只需做极轻量的内存加权加法，把神经网络调用次数严格锁定在 $O(N)$。
+- **Q1 — 它是什么与零幽灵符号**：
+  - $E(i)$ 是第 $i$ 句与第 $i+1$ 句之间的“语义裂痕得分”（无量纲实数，越大越应该切开）；$\tau$ 是整篇文档的动态切分红线，当 $E(i) > \tau$ 时下刀切开，否则粘在同一张卡片里。
+  - $D_{\text{fine}}(i)$ 与 $D_{\text{macro}}(i)$ 分别是边界两侧**非重叠**的微尺度（半径 $r=1$，只看紧邻 1 句细节）和宏尺度（半径 $r=3$，看前后 3 句段落主题）余弦距离 $1 - \cos(\mathbf{v}_L, \mathbf{v}_R)$；权重默认 $\lambda = 0.60$。
+  - $S_{\text{onset}}(i+1)$ 是新条款起始信号（当第 $i+1$ 句匹配 `ARTICLE`、`Section`、`第X条` 等标题模式时取 `0.9` 或 `1.0`，否则为 `0`），权重 $\gamma = 0.45$。
+  - $S_{\text{bind}}(i, i+1)$ 是强粘连胶水信号（当第 $i+1$ 句匹配 `Provided, however`、`Except`、`但是……除外` 等但书或连续代码行时取 `1.35`；同构规则清单行取 `0.50`），权重 $\eta = 0.35$。
+  - $\text{median}(E)$ 为全篇所有候选边界能量的中位数；MAD（Median Absolute Deviation，中位数绝对偏差）衡量各点偏离中位数的典型幅度；`1.4826` 是将中位数偏差折算为等价正态标准差的标准统计常数；$k = 1.15$ 为敏感度倍数；$E_{\text{floor}} = 0.38$ 为防止平坦文档误切的最低底线。
+- **Q2 — 为什么这样设计 & 反面推演（去掉某一项会怎样？）**：
+  - **为什么左右必须非重叠且分大小双尺度？** 若退回对称滑窗 `[i-1, i, i+1]`，相邻两个窗口共享 2 句话，遇到新条款标题时上一条内容必然渗入新条款，导致实测跨条款污染升至 `3.9%`；若只看 $r=1$ 单尺度，正文里偶尔插进一句举例说明就会被误判成主题跳跃；同时兼顾离边界 1 句与 3 句的定向语境才能既稳又准。
+  - **如果把胶水项 $-\eta S_{\text{bind}}$ 去掉会怎样？** 但书句因为带有强烈转折词，和主干句的余弦距离往往不低（约 `0.36`），去掉胶水扣分后，算法很容易刚好把“但是前 12 个月不得解约”切进下一张卡。
+  - **为什么用 MAD（Median Absolute Deviation，中位数绝对偏差）加底线 $E_{\text{floor}}$，而不用 80% 死分位数或均值标准差？** 80% 死分位数哪怕面对一份完全不能切碎的 8 行尺码表，也一定会强行切出 20% 的伪断点；而均值和标准差只要遇到 1 个极端大跳变就会被拉偏。中位数偏差天然抗极端值，配合底线 `0.38` 可以让平坦清单完整保留。
+  - **为什么能快 4.76 倍（`Late-Pooling` 延迟池化机制）？** 传统滑窗每移一格都要把 3 句话重新拼成新文本送进神经网络算一次向量，总编码字数暴涨 3 倍以上。AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）先让每句话**只进一次编码模型**得到 $\mathbf{e}_j$，算 3 句窗口向量时直接在内存里按距离指数衰减权重 $w_s = 0.65^s$（距离 0、1、2 句权重为 `1.00 / 0.65 / 0.42`）做加权加法再归一化，把神经网络前向次数严格压在 $O(N)$。
+- **Q3 — 解决什么具体问题**：彻底消除入库切分时的跨条款串味与但书劈裂，同时无监督记录每个文本块内部的两类依赖边 `ScopeEdge(parent_of)` 与 `ScopeEdge(proviso_of)`，为下游压缩铺路。
+- **Q4 — 对比数值手算与生活类比**：假设整篇合同算出的红线 $\tau = 0.42$，代入三类真实边界如表 2 所示。
+
+| 边界两侧文本对象 | 双尺度语义散度 | 结构加分 / 胶水扣分 | 最终能量 $E(i)$ | 与红线 $\tau=0.42$ 比较 | 切分判决与结果 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `Section 4.1` 尾部 → `Section 4.2` 标题 | `0.48` | `+0.45 × 0.90 = +0.405` | `0.885` | `0.885 > 0.42` | 精准切开，跨条款零串味 |
+| 解约主干句 → `Provided, however` 但书 | `0.36` | `-0.35 × 1.35 = -0.473` | `-0.113` | `-0.113 < 0.42` | 牢牢粘连，并写入 `proviso_of` 边 |
+| 同构清单相邻两行（费率/尺码行） | `0.09` | `-0.35 × 0.50 = -0.175` | `-0.085` | `-0.085 < 0.38` | 低于底线，整表不乱切 |
+
+**生活类比**：传统 80% 分位数切分像一台死板的裁纸机，哪怕拿来的是一整张不能剪断的支票，它也要挑最薄弱的地方硬裁两刀；而 AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）像一位懂法务的图书管理员——看到新章节干脆翻页关门，看到“但是……除外”立刻别上回形针，绝不拆散。
 
 ---
 
-### 2.2 感受野联合条件互信息与作用域闭合优化
+### 2.2 算法二：双路混合检索与倒数秩融合（Hybrid RRF）
 
-在 `src/scoperf/compression/scope_rf_mic.py` 中，压缩器先用轻量 SLM（Small Language Model，小语言模型，如 `Qwen2.5-0.5B`）估算每条候选句 $u$ 在问题 $Q$ 下的信息价值，再在字符预算 $B$ 内执行带闭包约束的贪心子模选择（子模选择即“边际收益递减的挑选机制”，选过相似信息后再选重复句会被扣分）：
+卡片切好入库后，下一个环节是把和提问最相关的 Top-$K$ 卡片捞出来。法律查询同时包含“口语化语义改写”（需要稠密向量理解同义词）与“精确条款号、金额上限、专有名词”（需要关键词精确匹配）。为此，检索层并行执行稠密向量检索与 BM25（Best Matching 25，经典概率关键词检索算法）稀疏检索，并用 RRF（Reciprocal Rank Fusion，倒数秩融合）汇总两路排名：
 
-$$I(Q; u) = \max\Big(0, \; H(Q) - H(Q \mid u)\Big)$$
+$$\text{RRF}(d) = \frac{1}{k + \text{rank}_{\text{dense}}(d)} + \frac{1}{k + \text{rank}_{\text{bm25}}(d)}, \qquad k = 60$$
 
-$$I_{\text{RF}}(Q; u) = (1 - w_{\text{rf}}) I(Q; u) + w_{\text{rf}} I\big(Q; \text{anchor}(u) \cup u\big)$$
+- **Q1 — 它是什么与零幽灵符号**：$\text{RRF}(d)$ 是候选卡片 $d$ 的最终综合排序分；$\text{rank}_{\text{dense}}(d)$ 是卡片 $d$ 在稠密向量余弦相似度中的名次（第 1 名为 `1`）；$\text{rank}_{\text{bm25}}(d)$ 是它在关键词检索中的名次；$k = 60$ 是工业界标准的平滑常数。此外，建索引时若某卡片正文不含父标题，检索器会自动把 `parent_header` 拼到索引文本开头，增强跨段召回。
+- **Q2 — 为什么这样设计 & 反面推演（为什么不能直接把两路分数相加？去掉 $k=60$ 会怎样？）**：
+  - **不可通约性陷阱**：稠密余弦相似度严格落在 `[0, 1]` 之间，而 BM25（Best Matching 25，经典概率关键词检索算法）得分没有上限（常见 `12.5` 到 `45.8`）。如果直接线性相加，大数值的关键词分数会彻底吞噬语义向量权重。抛弃绝对分、只看相对排名就能天然跨空间融合。
+  - **去掉 $k=60$（令 $k=0$）的反面推演**：若公式退化为 $\frac{1}{\text{rank}}$，第 1 名的权重高达 `1.0`，第 3 名骤降至 `0.33`，导致极端偏科的文档轻松碾压两路都很优秀的共识文档。
+- **Q3 — 解决什么具体问题**：在零训练参数的前提下，稳定兼顾“同义改写理解”与“精确数字/专有名词不漏检”。
+- **Q4 — 对比数值手算与生活类比**：比较“偏科文档 A”（向量第 1、关键词第 100）与“全能共识文档 B”（双路均第 3），如表 3 所示。
 
-$$\text{Utility}(u \mid S) = \frac{I_{\text{RF}}(Q; u) + \alpha \mathbb{I}_{\text{constr}}(u) + \delta \mathbb{I}_{\text{proviso}}(u) - \beta \cdot \text{Jaccard}(u, S)}{\max\big(\text{len}(u)^{0.15}, 1\big)}, \quad \text{入围时原子并入 } \mathcal{A}_{\text{scope}}(u)$$
+| 候选卡片 | 向量排名 | 关键词排名 | 若无平滑（$k=0$）得分 | 引入 $k=60$ 后得分 | 最终胜出者 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| 偏科文档 A | 第 1 名 | 第 100 名 | `1/1 + 1/100 = 1.010` | `1/61 + 1/160 = 0.0226` | $k=0$ 时偏科 A 霸榜 |
+| 全能文档 B | 第 3 名 | 第 3 名 | `1/3 + 1/3 = 0.667` | `1/63 + 1/63 = 0.0317` | **$k=60$ 时共识 B 逆袭胜出** |
 
-> **零基础拆解：这套压缩公式每一层在防止什么错误？**
->
-> - **物理含义**：$I(Q; u)$ 的单位是 `bits`（比特），代表“读完候选句 $u$ 之后，语言模型对用户问题 $Q$ 减少了多少困惑”；$\text{Utility}(u \mid S)$ 是把信息收益、冗余惩罚与文本长度折算后的“性价比得分”。
-> - **公式分层拆解（由内而外）**：
->   1. **条件互信息 $H(Q) - H(Q \mid u)$**：用 `Qwen2.5-0.5B` 分别计算不给上下文时预测问题每个词元的平均负对数似然 $H(Q)$，以及把 $u$ 拼在前面作为提示词后的条件熵 $H(Q \mid u)$。如果 $u$ 是一句无关的生僻废话，看了 $u$ 依然猜不出问题，两者相减约等于 `0`；如果 $u$ 正好回答了问题，条件熵大降，互信息飙升。
->   2. **感受野联合互信息 $I_{\text{RF}}(Q; u)$**：把该句对应的父条款头 $\text{anchor}(u)$（例如 `Section 4.1 Termination for Convenience`）与 $u$ 拼在一起再算一次互信息，并按权重 $w_{\text{rf}}=0.55$ 融合，避免类似 `Provided, however, not during 12 months` 这种缺少主语的短句因字面重合低而被错杀。
->   3. **子模去冗余项 $-\beta \cdot \text{Jaccard}(u, S)$**：`Jaccard` 相似度衡量候选句词集合与已选集合 $S$ 的交并比（已选内容里重复词越多，扣分越狠），避免把同一条规定的三句车轱辘话全塞进预算。
->   4. **双向原子闭包束 $\mathcal{A}_{\text{scope}}(u)$**：一旦选中主条款 $u$，算法把 `{u, parent(u), proviso(u)}` 作为一个不可拆分的原子包一起计入预算并加入结果集合 $S$；反之若先选中但书，也自动拉入其所修饰的主条款与父标题。
-> - **数值速览（以 `Legal Sandbox EN` 第 5 题 `leg05` 在 `Qwen2.5-0.5B` 下实测为例）**：
->
->   | 候选单元角色 | 绝对熵 $H(u)$ | 孤立互信息 $I(Q;u)$ | 感受野联合 $I_{\text{RF}}$ | 孤立压缩动作 | ScopeRF 动作 |
->   |---|---:|---:|---:|---|---|
->   | 干扰句（保密定义生僻词） | 高（`6.1 bits`） | 极低（`0.05 bits`） | `0.06 bits` | 绝对熵误保留 / 孤立 MI（Mutual Information，互信息）剔除 | 剔除 |
->   | 父标题 `Section 4.1` | 中（`4.2 bits`） | 中偏低（`0.32 bits`） | 锚点随包拉入 | 孤立 MI（Mutual Information，互信息）易丢弃 | 原子闭包保留 |
->   | 主条款（提前 60 天解约） | 中（`3.9 bits`） | 极高（`1.45 bits`） | `1.58 bits` | 保留 | 保留并拉入但书 |
->   | 但书（12 个月锁定期不得解约） | 中（`4.0 bits`） | 中（`0.61 bits`） | `1.39 bits` | 预算紧时被挤出 | 随主条款强制保留 |
->
-> - **常见疑问**：*把父标题和但书一起拉进来，会不会导致压缩率失控（字数超标）？* 不会。代码在选包前会先累计 `bundle_chars`（整个原子包的总字符数），若超预算则尝试降级或跳过，因此实测 `ScopeRF-MIC` 与 `IsolatedMI` 的保留比例几乎完全一致（`44.2%` vs `44.6%`，均裁掉了约 56% 的冗余文本）。
+**生活类比**：$k=60$ 就像综合素质评定时的“防单科状元垄断平滑项”——防止语文考第一、数学考倒数的偏科生，把语数双科前三的真正全能选手挤出复试名单。
 
 ---
 
-### 2.3 易混辨析：绝对熵、条件熵、孤立互信息与感受野互信息
+### 2.3 算法三：作用域闭合的条件互信息压缩（ScopeRF-MIC）
 
-> **易混辨析：为什么“高绝对熵”不等于“高有用信息”？四类信息量指标的本质边界**
->
-> $$\text{有用信息增益 } I(Q; u) \;=\; H(Q) - H(Q \mid u) \;\le\; H(Q), \qquad \text{而绝对熵 } H(u) \text{ 与问题 } Q \text{ 完全无关}$$
->
-> | 概念 | 数学记号 | 物理含义 | 在 RAG（Retrieval-Augmented Generation，检索增强生成）压缩中的典型表现 | 生活类比 |
-> |---|---|---|---|---|
-> | 绝对熵 | $H(u)$ | 句子自身有多“出人意料”（生僻词/乱码最高） | 容易留下无关生僻条款，实测证据留存仅 `23.1%` | 试卷里最生僻的古诗，背下来却不考 |
-> | 条件熵 | $H(Q \mid u)$ | 看完句子 $u$ 后，对问题 $Q$ **还剩多少**困惑 | 越低说明 $u$ 越能解答 $Q$ | 翻完参考书后心里剩下的疑惑 |
-> | 孤立互信息 | $I(Q; u)$ | 仅凭单句 $u$ 为问题 $Q$ 消除的困惑量 | 能抓主句，但常丢父条款头（SCR（Scope-Closure Rate，作用域闭合率）跌至 `21.4%`） | 只撕下法条里的半句话带进考场 |
-> | 感受野互信息 | $I_{\text{RF}}(Q; u)$ | 连同上位锚点一起评估的信息增益 + 闭包保护 | 守住父标题与但书，SCR（Scope-Closure Rate，作用域闭合率）拉升至 `71.4%–100%` | 连带章节标题与但书整条完整剪贴 |
+检索捞出的 Top-$K$ 合同卡片往往长达 2,000 字以上，如果全部塞给大模型，既拖慢响应又引入大量无关条文噪音。推理压缩环节处理的对象包括用户提问 $Q$、召回卡片展开后的每条候选句 $u \in U$、当前已选保留集合 $S$ 以及目标字数上限 $B$（例如压缩至原长的 `45%`，即把 2,000 字压到 900 字）：
 
----
+$$I(Q; x) = \max\Big(0, \; H(Q) - H(Q \mid x)\Big)$$
 
-## 三、 端到端程序执行流与数据契约走查
+$$I_{\text{RF}}(Q; u) = (1 - w_{\text{rf}}) I(Q; u) + w_{\text{rf}} I\big(Q;\; \text{parent}(u) \cup u\big)$$
 
-本实验在 WSL（Windows Subsystem for Linux，Windows 下的 Linux 子系统）环境 `/home/alibaba/projects/ScopeRF-RAG` 下运行，采用 WSL 的原因非常明确：该环境已预装 `CUDA 12.8` 工具链与适配 Blackwell 架构 RTX 5080 Laptop 的 `torch 2.8.0+cu128`。
+$$\text{Utility}(u \mid S) = \frac{g(Q, u) - \beta \cdot \text{Jaccard}(u, S)}{\max\big(\text{len}(u)^{0.15}, 1\big)}, \qquad \text{s.t. } u \in S \implies \mathcal{A}_{\text{scope}}(u) \subseteq S$$
 
-### 3.1 模块调用链与三阶段显存卸载执行流
+- **Q1 — 它是什么与零幽灵符号**：
+  - $H(Q)$ 是不给任何参考资料时，轻量 SLM（Small Language Model，小语言模型，如 `Qwen2.5-0.5B`）预测问题 $Q$ 每个词元的平均困惑度（单位：`bits`，比特）；$H(Q \mid x)$ 是把文本 $x$ 放在问题前面之后，模型对 $Q$ 剩下的条件困惑度。两者之差 $I(Q; x)$ 就是条件 MI（Mutual Information，互信息），物理含义是“读完 $x$ 帮模型消除了多少对问题 $Q$ 的不确定性”。
+  - $I_{\text{RF}}(Q; u)$ 把单句互信息与“父标题 $\text{parent}(u)$ + 候选句 $u$”拼接后的联合互信息按 $w_{\text{rf}} = 0.55$ 加权融合。
+  - $g(Q, u)$ 是候选句的基础得分（独立模式下为 $I_{\text{RF}}$ 加约束/但书正则项；外挂模式下直接替换为 ICLR 2025 剪枝器 `Provence` 输出的句级保留概率 $p(u) \in [0, 1]$）。
+  - $\text{Jaccard}(u, S)$ 是候选句词集合与已选集合 $S$ 词集合的交并比（重叠词越多扣分越重，$\beta = 0.25$）；分母 $\text{len}(u)^{0.15}$ 对过长句子做温和长度归一化，提高信息密度。
+  - $\mathcal{A}_{\text{scope}}(u)$ 是沿入库期 `ScopeEdge` 自动构造的双向原子闭包束：选中主干句 $u$ 时强制把 `{父标题, 主干句, 绑定但书}` 打包计入预算 $B$；反之先选中但书时也自动拉回主干句与父标题。
+- **Q2 — 为什么这样设计 & 反面推演（不用条件互信息或去掉闭包锁会怎样？）**：
+  - **为什么不能用绝对熵 $H(u)$ 删句？** 绝对熵只看句子本身有多生僻。键盘乱打一串乱码或合同里极生僻的无关拉丁法律术语，绝对熵最高，但对回答用户问题毫无帮助。实测 `AbsEntropy` 在双语沙盒的证据留存暴跌至 `23.1%`。
+  - **为什么必须拼上父标题共算 $I_{\text{RF}}$？** 短但书“前 12 个月锁定期不得解约”本身没提“提前 60 天通知”或“协议第四条”，单算互信息偏低，在紧张预算下容易被挤出；拼上父标题后语义完整，分数立即跃升。
+  - **为什么必须加原子闭包约束 $\mathcal{A}_{\text{scope}}(u) \subseteq S$？** 不加闭包时，孤立互信息压缩与原版 `Provence` 在真实合同上都频繁出现“留主句、丢标题和但书”，导致 SCR（Scope-Closure Rate，作用域闭合率）跌至 `21.4%–39.3%`。
+- **Q3 — 解决什么具体问题**：在裁去 55%–70% 冗余上下文、大幅加速大模型推理的同时，守住父条款归属与但书反转逻辑，且可免训练即插即用外挂到国际最新神经剪枝器之上。
+- **Q4 — 对比数值手算与易混指标辨析**：以 `Qwen2.5-0.5B` 在英文主服务协议第 5 题（`leg05`）上的实测熵值为例（表 4），并紧接四类易混信息论指标的边界辨析（表 5）。
 
-```text
-入口脚本 scripts/run_gpu_week2_week3.py :: run_all()
-  ├── 数据装载：load_legalbench_rag_subset() + load_legal_sandbox() + load_contractnli_polarity_set()
-  ├── Stage A（向量与切分阶段，峰值 VRAM 528.6 MB）
-  │     ├── HuggingFaceEmbedder("bge-base-en-v1.5", dtype=bfloat16)  # CLS 池化 + L2 归一化
-  │     ├── AMRFChunker.chunk(doc_id, unit_texts)                    # 单次编码 -> 定向感受野 -> ScopeEdge
-  │     ├── HybridRRFRetriever.index() / retrieve(top_k=5)           # Dense + BM25 + RRF (k=60)
-  │     └── embedder.unload()                                        # 释放显卡显存
-  ├── Stage B（压缩阶段，峰值 VRAM 2,113.2 MB）
-  │     ├── HuggingFaceCausalLMScorer("qwen2.5-0.5b", dtype=bfloat16)# 计算真实 H(Q) 与 H(Q|u)
-  │     ├── ProvencePrunerAdapter("provence-debertav3", bfloat16)    # ICLR 2025 DeBERTa 剪枝头
-  │     ├── ScopeRFMICompressor.compress(query, top_k_chunks)        # 作用域闭包 + 子模贪心选择
-  │     └── qwen_scorer.unload(); provence.unload()                  # 释放显卡显存
-  └── Stage C（端到端生成与极性反转审计，峰值 VRAM 8,274.0 MB）
-        ├── HuggingFaceLegalJudge("Qwen3-4B", dtype=bfloat16)        # XML 隔离 + A/B/C 首词元对数概率判决
-        ├── 计算 NLI Accuracy、PFR（极性反转率）与推理加速比
-        └── 写出 outputs/week2_week3_gpu_rtx5080_results.json
-```
+| 候选单元文本角色 | 绝对熵 $H(u)$ | 孤立互信息 $I(Q;u)$ | 感受野联合 $I_{\text{RF}}$ | 孤立压缩结果 | ScopeRF 最终结果 |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| 无关生僻条款（保密定义长句） | `6.1 bits`（最高） | `0.05 bits` | `0.06 bits` | 绝对熵误保留 / 孤立互信息剔除 | 剔除 |
+| 父标题 `Section 4.1` | `4.2 bits` | `0.32 bits` | 锚点随包拉入 | 孤立压缩常被丢弃 | 原子闭包保留 |
+| 主干条款（可提前 60 天解约） | `3.9 bits` | `1.45 bits` | `1.58 bits` | 保留 | 保留并拉入但书 |
+| 但书（12 个月锁定期不得解约） | `4.0 bits` | `0.61 bits` | `1.39 bits` | 紧预算下易被挤出 | 随主干强制保留 |
 
-### 3.2 关键数据结构与物理量纲契约表
+下面给出四类极易混淆的信息论指标边界不等式与生活对照（表 5）：
 
-| 类 / 模块 | 关键字段与状态变量 | 维度 / 数据类型 | 物理含义与约束 |
-|---|---|---|---|
-| `ScopeEdge`（`src/scoperf/models.py`） | `src_unit_index`, `dst_unit_index`, `relation` | `(int, int, str)` | `relation` 为 `parent_of`（父管辖子）或 `proviso_of`（但书修饰主句） |
-| `ReceptiveFieldMetadata` | `parent_header`, `scope_edges`, `boundary_energies` | `str`, `list[ScopeEdge]`, `list[float]` | 切分期产出、随 `Chunk` 传递到压缩期的结构桥梁 |
-| `HuggingFaceEmbedder` | `embed_documents(texts)` 输出矩阵 | `np.ndarray (N, 768)` | `float64` L2 单位向量（模长恒等于 `1.0`），`bge` 查询自动加检索前缀 |
-| `HuggingFaceCausalLMScorer` | `conditional_entropy_bits(Q, C)` | `float`（单位：`bits`） | 仅对目标问题 `Q` 的词元位置求平均负对数似然（除以 $\ln 2$ 转为比特） |
-| `ProvencePrunerAdapter` | `score_sentences(Q, sentences)` | `list[float] ∈ [0, 1]` | 取 `compression_logits (1, L, 2)` 经 `softmax` 后的保留类概率并按字符偏移映射到句子 |
-| `HuggingFaceLegalJudge` | `classify_legal_nli(ctx, hyp)` | `(label: str, latency_ms: float)` | 比较选项 `A/B/C` 在末尾位置上的原始 `logits`，零采样随机性，完全可复现 |
+$$0 \;\le\; I(Q; u) \;=\; H(Q) - H(Q \mid u) \;\le\; H(Q), \qquad \text{而绝对熵 } H(u) \text{ 与问题 } Q \text{ 毫无关联}$$
 
-### 3.3 单步具体运行走查（真实样本 `cnli_036`）
-
-以 ContractNLI（Contract Natural Language Inference，合同自然语言推理数据集）真实测试样本 `cnli_036` 为例，完整走查代码每一步如何把一次“静默作用域破坏”拦截下来：
-1. **输入状态**：假设语句 `hypothesis` 为 *“Receiving Party may share some Confidential Information with some third-parties...”*，真实法律标签 `gold_label = "contradiction"`（合同禁止共享）。原始多段上下文包含 4 个章节（1 段真实 NDA 严格保密条文 + 3 段商业干扰条文）。
-2. **Stage A（切分构图）**：`AMRFChunker` 在不接触金标的前提下，先用 `bge-base-en-v1.5` 对每个句子编码一次；识别出 `Section 2. Governing Clause and Exceptions` 为 `item_header`，其下第 4 条严格保密条款与末尾 `but in no case...` 强绑定，写入 `ScopeEdge(parent_of)` 与 `ScopeEdge(proviso_of)`。
-3. **Stage B（压缩分支对比）**：在字符预算 `r = 0.45`（裁去约 57% 字符）下：
-   - `IsolatedMI-Qwen0.5B` 逐句算完互信息后，留下了若干含 `Confidential Information` 字眼的干扰句，却削掉了严格保密限制的核心语境；
-   - `ScopeRF-MIC-Qwen0.5B` 计算感受野联合互信息 $I_{\text{RF}}$ 后，命中主保密条款并触发 `_closure_bundle()`，把上位条款头和限定短语作为原子束一起锁入选中集合 `selected`。
-4. **Stage C（`Qwen3-4B` 裁判分支）**：把两种压缩结果分别填入 `<context>...</context>` 喂给 `Qwen3-4B`：
-   - 面对 `IsolatedMI` 压缩文本，`Qwen3-4B` 给出 `A (entailment)`（**发生极性反转错误！把“禁止共享”判成了“允许共享”**）；
-   - 面对 `ScopeRF-MIC` 压缩文本，`Qwen3-4B` 正确给出 `B (contradiction)`，且单条裁判延迟从全量上下文的 `142.4 ms` 降至 `84.5 ms`（**1.69 倍加速**）。
+| 概念 | 数学记号 | 物理含义 | 在 RAG（Retrieval-Augmented Generation，检索增强生成）压缩中的表现 | 生活类比 |
+| :--- | :---: | :--- | :--- | :--- |
+| 绝对熵 | $H(u)$ | 句子自身有多生僻、多出人意料 | 易留无关生僻条文，证据留存跌至 `23.1%` | 试卷里最生僻的古诗，背下来却不考 |
+| 条件熵 | $H(Q \mid u)$ | 读完句子 $u$ 后，对问题 $Q$ **还剩多少**困惑 | 数值越低，说明 $u$ 越能解答 $Q$ | 翻完参考书后心里还没解开的疑惑 |
+| 孤立互信息 | $I(Q; u)$ | 仅凭单句 $u$ 为问题 $Q$ 消除的困惑量 | 能捞出主句，但常丢父条款头（SCR（Scope-Closure Rate，作用域闭合率）跌至 `21.4%`） | 只撕下法条里的半句话带进考场 |
+| 感受野互信息 | $I_{\text{RF}}(Q; u)$ | 连同父锚点共评的解惑量 + 原子闭包保护 | 守住父标题与但书，SCR（Scope-Closure Rate，作用域闭合率）升至 `71.4%–100%` | 连带章节标题与但书整条完整剪贴 |
 
 ---
 
-## 四、 RTX 5080 实测数据全景与因果归因分析
+## 三、 单卡 16 GB 显存实测全景与因果归因
 
-### 4.1 硬件显存与阶段耗时实测
+全部神经模型实验均在个人笔记本单卡 **NVIDIA GeForce RTX 5080 Laptop GPU（16,303 MiB 显存）** 上于 WSL（Windows Subsystem for Linux，Windows 下的 Linux 子系统）Ubuntu 24.04（`PyTorch 2.8.0 + CUDA 12.8`）完成。之所以采用 WSL2，是因为该环境已原生配置适配 Blackwell 架构的 CUDA 12.8 工具链。
 
-在 **RTX 5080 Laptop GPU（16,303 MiB 显存）** 上开启 BF16（Brain Floating Point 16-bit，脑浮点 16 位精度）与阶段顺序卸载后，三阶段峰值 VRAM（Video Random Access Memory，显卡显存）均远低于 16 GB 红线：
-- **Stage A（`BAAI/bge-base-en-v1.5`）**：峰值显存 **`528.6 MB`**，耗时 `34.12 s`；
-- **Stage B（`Qwen2.5-0.5B` + `Provence ICLR 2025` 双模型常驻）**：峰值显存 **`2,113.2 MB`**，耗时 `84.15 s`；
-- **Stage C（`Qwen3-4B` 端到端法律裁判）**：峰值显存 **`8,274.0 MB`**，耗时 `32.22 s`。
+### 3.1 三阶段 BF16 顺序显存卸载策略
 
-### 4.2 实验指标 → 代码分支 → 物理机理因果归因表
+为了在一张 16 GB 显存的笔记本显卡上跑完四个真实神经模型而不爆显存，系统统一采用 BF16（Brain Floating Point 16-bit，脑浮点 16 位精度）并在每个阶段结束时调用 `unload()` 立即清空显存缓存（表 6），全流程峰值显存严格压在 `8.27 GB` 以内（显存占用率约 `50.8%`）。
 
-| 实验模块与对比项 | 实测关键数字（RTX 5080） | 触发的具体代码分支 | 反推机理与因果解释 |
-|---|---|---|---|
-| **Stage A 切分（LegalBench-RAG）**<br>`AMRF(LP)` vs `SymSemantic` vs `FixedChar` | 跨度完整率 `79.8%` vs `49.5%` vs `11.9%`；跨界污染 `0.0%` vs `3.9%` vs `2.5%`；切分耗时 `2.47s` vs `11.75s`（快 **4.76x**） | `amrf_chunker.py` 中的 `use_late_pooling=True` 单次编码 + `roles[i+1]=="proviso"` 绑定项 `bind_score=1.35` + 硬截断左门控 | 消除了对称滑窗在标题处的左右互染，且避免拼接长窗口重复推理；但书胶水项直接阻断在例外条款前误切 |
-| **Stage B 压缩（真实 LegalBench-RAG，r=45%）**<br>`Provence+ScopeRF` vs `Provence (ICLR 2025)` | EvidRet `42.3%` vs `35.1%`；SCR（Scope-Closure Rate，作用域闭合率）`71.4%` vs `39.3%`；ESR（Exception Survival Rate，但书留存率）`80.0%` vs `40.0%`（**2.0x**）；Scope-Safe `28.6%` vs `7.1%`（**4.0x**） | `scope_rf_mic.py` 中的 `external_pruner=provence` 包装分支 + `_closure_bundle()` 双向拉入 `anchor_global_idx` 与 `proviso_global_indices` | 原版 `Provence` 的 DeBERTa 剪枝头对高词面重合主句打高分、对短小章节头与但书打低分；外挂原子闭包束用极小字符代价将其强制救回 |
-| **Stage B 压缩（Legal Sandbox EN，r=30%~60%）**<br>`ScopeRF-MIC` / `Provence+ScopeRF` vs 基线 | `r=45%` 下 `AbsEntropy` Scope-Safe 仅 `15.4%`，`Provence` 仅 `23.1%`，`IsolatedMI` 为 `69.2%`，而 `ScopeRF-MIC` 与 `Provence+ScopeRF` 均达 **`100.0%`**（`Provence+ScopeRF` 仅增 `1.9 ms`） | `ScopeRFMICompressor.compress()` 联合 MI（Mutual Information，互信息）+ 原子闭包束 | 彻底消除绝对熵陷阱与孤儿条款；在结构清晰的商业协议上几乎零额外延迟实现作用域 100% 闭合 |
-| **Stage C 端到端裁判（ContractNLI，Qwen3-4B）**<br>`ScopeRF-MIC` vs `IsolatedMI` vs `AbsEntropy` vs `NoCompression` | 准确率 `64.6%` vs `62.5%` vs `52.1%` vs `58.3%`；PFR（Polarity-Flip Rate，极性反转率）`10.7%` vs `14.3%` vs `21.4%`；推理延迟 `84.5ms` vs `142.4ms`（**1.69x** 加速） | `gpu_neural.py :: classify_legal_nli()` 在 42.4% 压缩文本上的首词元对数概率判决 | 压缩掉近 58% 干扰段后既缩短了自注意力计算长度，又减轻了大模型注意力稀释（所以准确率反超全量 `NoCompression` 6.3%），同时比孤立互信息少反转 25% |
-| **Stage C 诚实负结果边界**<br>`Provence+ScopeRF` vs 原版 `Provence`（强干扰合成多段 NLI（Natural Language Inference，自然语言推理）） | 准确率 `60.4%` vs `64.6%`；PFR（Polarity-Flip Rate，压缩致真值极性反转率）`17.9%` vs `7.1%` | `scope_rf_mic.py :: _compute_base_gains()` 中对 `external_pruner` 使用的固定加性偏置 `constraint_bonus=0.18` / `proviso_bonus=0.14` | 当多段文本中混入大量包含 `shall not / provided` 的**干扰条款**时，固定加性偏置会把低分干扰但书（如 `0.15 + 0.32 = 0.47`）人为抬高到超过真实主句，暴露了 Phase 2 必须改用“相关性置信度门控乘性加权”的明确改进方向 |
+| 实验阶段 | 使用模型与精度 | 承担任务 | 实测峰值显存 | 阶段耗时 |
+| :--- | :--- | :--- | :---: | :---: |
+| Stage A | `BAAI/bge-base-en-v1.5`（`BF16`） | 法律文档入库向量化与检索 | `528.6 MB` | `34.12 s` |
+| Stage B | `Qwen/Qwen2.5-0.5B` + `naver/provence-reranker-debertav3-v1`（`BF16`） | 条件互信息打分与 ICLR 2025 神经剪枝 | `2,113.2 MB` | `84.15 s` |
+| Stage C | `Qwen/Qwen3-4B`（`BF16`） | `<context>` XML 隔离法律 NLI（Natural Language Inference，自然语言推理）裁判与极性审计 | `8,274.0 MB` | `32.22 s` |
+
+### 3.2 三阶段核心实验结果与机理因果归因
+
+实验覆盖三类数据集：自建中英文双语法律沙盒（24 题，含 3 条 OOD（Out-of-Domain，超纲或域外查询）样本）、国际公开基准 `LegalBench-RAG`（`CUAD` + `ContractNLI`，真实商业合同，按字符级偏移精确对齐）以及 `ContractNLI` 极性审计集（48 条强干扰多段合同样本，每条真实前提混入 3 段其他商业合同）。
+
+表 7 将报告中 Stage A、Stage B 与 Stage C 的全部核心实测数字，逐一反推回背后的抽象算法机理与边界条件。
+
+| 实验阶段与对比方案 | 实测核心指标（RTX 5080 16 GB） | 反推机理与因果解释 |
+| :--- | :--- | :--- |
+| **Stage A 入库切分（LegalBench-RAG）**<br>`AMRF(LP)` vs `SymSemantic` vs `FixedChar` | 跨度完整率 `79.8%` vs `49.5%` vs `11.9%`；边界 F1 `20.5%` vs `5.1%` vs `5.8%`；跨条款污染 `0.0%` vs `3.9%` vs `2.5%`；无监督抽提 `86` 条但书边；耗时 `2.47s` vs `11.75s`（**快 4.76×**） | 非重叠定向窗口消除标题处左右互染，但书胶水项阻断在例外句前误切；$O(N)$ 单次编码延迟池化省去滑窗拼接重复前向推理 |
+| **Stage B 双语沙盒压缩（EN，$r=0.30/0.45/0.60$）**<br>`ScopeRF-MIC` / `Provence+ScopeRF` vs 基线 | `r=0.45` 下 `AbsEntropy` 安全率仅 `15.4%`，原版 `Provence` 仅 `23.1%`，`IsolatedMI` 为 `69.2%`，而 `ScopeRF-MIC` 与 `Provence+ScopeRF` 在三档预算下均达 **`100.0%`**（外挂仅增 **`1.9 ms`**） | 感受野联合互信息过滤掉生僻无关句，原子闭包束以极小字符预算同时锁住父标题与但书，在结构清晰的商业合同上几乎零延迟代价实现 100% 闭合 |
+| **Stage B 真实 LegalBench-RAG 压缩（$r=0.45$，裁去 56%）**<br>`Provence+ScopeRF` vs `Provence (ICLR 2025)` | 证据留存 `42.3%` vs `35.1%`；SCR（Scope-Closure Rate，作用域闭合率）`71.4%` vs `39.3%`；ESR（Exception Survival Rate，但书与例外条款留存率）`80.0%` vs `40.0%`（**2.0×**）；Scope-Safe `28.6%` vs `7.1%`（**4.0×**） | 原版 `Provence` 对字面重合高的主干句给高分、对短小章节头与但书给低分；外挂原子闭包束把被漏掉的父标题和但书强制救回 |
+| **Stage C 端到端法律问答（ContractNLI，Qwen3-4B）**<br>`ScopeRF-MIC` vs `IsolatedMI` vs `AbsEntropy` vs `NoCompression` | 准确率 `64.6%` vs `62.5%` vs `52.1%` vs `58.3%`；PFR（Polarity-Flip Rate，压缩致真值极性反转率）`10.7%` vs `14.3%` vs `21.4%`；单条延迟 `84.5ms` vs `142.4ms`（**快 1.69×**） | 裁掉 `57.6%` 干扰段落后既缩短了自注意力长度又减轻了注意力稀释，所以准确率反超全量输入 `6.3` 个百分点；原子闭包相比孤立互信息减少 25% 极性反转 |
+| **Stage C 诚实负结果边界（强干扰多段 NLI（Natural Language Inference，自然语言推理））**<br>`Provence+ScopeRF` vs 原版 `Provence` | 准确率 `60.4%` vs `64.6%`；PFR（Polarity-Flip Rate，压缩致真值极性反转率）`17.9%` vs `7.1%` | 外挂概率型剪枝器（值域 `[0, 1]`）时沿用了固定加性偏置（约束 `+0.18`、但书 `+0.14`），把无关商业合同里的低分干扰但书（如 `0.15 + 0.32 = 0.47`）人为抬高，在紧预算下挤占了真实主句 |
+
+### 3.3 典型端到端抢救案例（`cnli_036` 与 `cnli_037`）
+
+在真实保密协议第 4 条（`4. The receiving Party hereby covenants...`）的两条测试样本中，问题分别询问接收方能否“向第三方顾问共享保密信息”与“在特定情况下复制保密信息”，合同真实法律结论均为 `contradiction`（严格禁止）。
+
+1. **传统孤立互信息压缩（翻车）**：在 `r=0.45` 预算下，算法留下了若干含 `Confidential Information` 字眼的干扰句，却削掉了限定保密范围与严格保护义务的子句，导致下游 `Qwen3-4B` 将两条原本禁止的条款均误判为 `entailment`（允许）。
+2. **ScopeRF-MIC（成功抢救）**：算法依托入库期记录的 `ScopeEdge`，将上位条款头与严格保密限定作为原子束一起锁入保留集合，使 `Qwen3-4B` 准确维持 `contradiction` 判决，同时单条推理耗时减少 41%。
 
 ---
 
-## 五、 复现命令速查
+## 四、 局限性反思与下一步演进
 
-在 WSL（Windows Subsystem for Linux，Windows 下的 Linux 子系统）环境 `/home/alibaba/projects/ScopeRF-RAG` 下可一键复现全部结果：
+基于 Stage C 暴露的真实边界与 Stage A 的检索实测，下一阶段改进聚焦于三条清晰路径：
+
+1. **相关性置信度门控闭包（直接修复强干扰负结果）**：取消针对外部概率剪枝器的固定加性奖励偏置，改为乘性置信度门控——仅当某主干句原始相关性概率超过门限 $p(u) \ge \tau_{\text{rel}}$ 时，才触发其对应的作用域原子闭包，确保只锁住真正相关条款里的但书，不再被无关干扰段带偏。
+2. **面向长合同的跨文档检索增强**：在真实 LegalBench-RAG 检索中，多份格式雷同的英文商业合同使通用小嵌入模型的绝对召回受限（Top-5 命中率约 `15%–17%`）；后续引入合同标题元数据路由与轻量精排重排器，先抬高召回上限再衔接 ScopeRF 压缩。
+3. **跨领域通用化验证**：法律合同的“上位章节 + 主干条款 + 但书例外”结构广泛存在于严肃行业——临床诊疗指南（适应症与孕妇/过敏禁忌）、金融风控手册（放款条件与豁免条款）、软件运维规范（操作步骤与严禁指令）。下一步将 `ScopeEdge` 规则抽提升级为轻量序列标注模型，在医疗 `MIRAGE` 与金融 `FinanceBench` 公开基准上检验泛化性。
+
+---
+
+## 五、 模块级源码导航与一键复现索引
+
+为保持文档清爽聚焦于算法思想与机理剖析，具体实现细节均按职责模块化沉淀在源码中（表 8），配合三套 JSON 配置文件支持 CPU 离线快跑与 16 GB 单卡 GPU 全量复现。
+
+| 模块 / 配置路径 | 核心职责 |
+| :--- | :--- |
+| `src/scoperf/models.py` | 核心数据契约：`ScopeEdge`、`ReceptiveFieldMetadata`、`AtomicUnit`、`Chunk`、`RetrievalQuery` |
+| `src/scoperf/chunking/amrf_chunker.py` | AMRF（Anisotropic Multi-Scale Receptive Field，各向异性多尺度局部感受野）切分、MAD（Median Absolute Deviation，中位数绝对偏差）阈值、Late-Pooling 与作用域构图 |
+| `src/scoperf/retrieval/hybrid_rrf.py` | 稠密向量 + BM25（Best Matching 25，经典概率关键词检索算法）双路召回与 RRF（Reciprocal Rank Fusion，倒数秩融合）融合 |
+| `src/scoperf/compression/scope_rf_mic.py` | 感受野联合条件互信息、图闭包约束子模背包贪心与 `Provence` 外挂适配层 |
+| `src/scoperf/backends/gpu_neural.py` | 16 GB 显存纯 Transformers BF16（Brain Floating Point 16-bit，脑浮点 16 位精度）推理与 `unload()` 显存卸载 |
+| `src/scoperf/benchmark/` & `tests/` | 双语沙盒、`LegalBench-RAG` 字符跨度对齐、`ContractNLI` 加载器、多维评测指标与 7 项回归单元测试 |
+| `configs/legal_sandbox_offline.json` | 零依赖 CPU 离线沙盒配置（24 题，`r=[0.35, 0.45, 0.60]`） |
+| `configs/legalbench_rag_offline.json` | 零依赖 CPU 离线 LegalBench-RAG 开发集配置（200 题） |
+| `configs/legal_gpu_16gb.json` | RTX 5080 Laptop 16 GB 显存 BF16（Brain Floating Point 16-bit，脑浮点 16 位精度）顺序卸载 GPU 配置 |
+| `scripts/run_gpu_week2_week3.py` | RTX 5080 单卡 Stage A / B / C 全量实验与极性反转审计一键复现脚本 |
+
+复现命令速查：
 
 ```bash
-# 1. 运行全部单元测试（验证零回归与外部 Pruner 静默作用域破坏修复）
-/home/alibaba/projects/vllm-serving-lab/.venv/bin/python -m unittest discover -s tests -v
+# 1. 运行全量单元测试（校验基础功能与零回归）
+python -m unittest discover -s tests -v
 
-# 2. 复现 RTX 5080 16GB GPU Week 2 & Week 3 全量神经实验（约 2.5 分钟）
+# 2. 离线 CPU 复现双语沙盒与 LegalBench-RAG 开发集实验
+python scripts/run_legal_prototype.py --config configs/legal_sandbox_offline.json
+python scripts/run_legal_prototype.py --config configs/legalbench_rag_offline.json
+
+# 3. 单卡 16 GB GPU（WSL CUDA 12.8）复现 Stage A / B / C 完整神经实验（约 2.5 分钟）
 /home/alibaba/projects/vllm-serving-lab/.venv/bin/python scripts/run_gpu_week2_week3.py
 ```
