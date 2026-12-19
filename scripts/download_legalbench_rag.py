@@ -16,6 +16,7 @@ import argparse
 import concurrent.futures
 import io
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -23,8 +24,9 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-HF_LBRAG_BASE = "https://huggingface.co/datasets/awinml/legalbench-rag/resolve/main"
-HF_CNLI_ZIP = "https://huggingface.co/datasets/kiddothe2b/contract-nli/resolve/main/contract_nli.zip"
+_HF_HOST = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")
+HF_LBRAG_BASE = f"{_HF_HOST}/datasets/awinml/legalbench-rag/resolve/main"
+HF_CNLI_ZIP = f"{_HF_HOST}/datasets/kiddothe2b/contract-nli/resolve/main/contract_nli.zip"
 
 _PROVISO_RE = re.compile(
     r"\b(?:provided,?\s+however|provided\s+that|except\s+(?:as|for|that|where|when)|"
@@ -46,9 +48,21 @@ _HEADER_RE = re.compile(
 
 
 def _fetch_bytes(url: str, timeout: int = 30) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "ScopeRF-RAG/0.1"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    candidates = [url]
+    if "huggingface.co" in url and "hf-mirror.com" not in url:
+        candidates.append(url.replace("https://huggingface.co", "https://hf-mirror.com"))
+    elif "hf-mirror.com" in url:
+        candidates.append(url.replace("https://hf-mirror.com", "https://huggingface.co"))
+    last_err: Exception | None = None
+    for cand in candidates:
+        try:
+            req = urllib.request.Request(cand, headers={"User-Agent": "ScopeRF-RAG/0.2"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except Exception as err:
+            last_err = err
+    assert last_err is not None
+    raise last_err
 
 
 def _tag_scope_features(text: str) -> dict[str, bool]:

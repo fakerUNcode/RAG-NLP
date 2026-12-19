@@ -101,12 +101,27 @@ def _build_contractnli_eval_items(cnli_stress: list[dict], max_items: int = 48) 
     return items
 
 
+def _resolve_model_path(local_candidate: Path, env_var: str, hf_default: str) -> str:
+    import os
+
+    env_val = os.environ.get(env_var, "").strip()
+    if env_val:
+        return env_val
+    if local_candidate.exists():
+        return str(local_candidate)
+    return hf_default
+
+
 def run_all() -> dict:
     hf_cache = _REPO_ROOT / ".hf_cache"
-    bge_path = str(hf_cache / "bge-base-en-v1.5")
-    qwen05_path = str(hf_cache / "qwen2.5-0.5b")
-    provence_path = str(hf_cache / "provence-debertav3")
-    qwen3_4b_path = "/home/alibaba/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c"
+    bge_path = _resolve_model_path(hf_cache / "bge-base-en-v1.5", "SCOPERF_EMBED_MODEL", "BAAI/bge-base-en-v1.5")
+    qwen05_path = _resolve_model_path(hf_cache / "qwen2.5-0.5b", "SCOPERF_MI_MODEL", "Qwen/Qwen2.5-0.5B")
+    provence_path = _resolve_model_path(
+        hf_cache / "provence-debertav3",
+        "SCOPERF_PRUNER_MODEL",
+        "naver/provence-reranker-debertav3-v1",
+    )
+    qwen3_4b_path = _resolve_model_path(hf_cache / "qwen3-4b", "SCOPERF_JUDGE_MODEL", "Qwen/Qwen3-4B")
 
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     print(f"=== ScopeRF-RAG Week 2 & 3 GPU Suite on {gpu_name} ===")

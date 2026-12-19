@@ -1,11 +1,13 @@
-"""Abstract interfaces for embeddings, conditional entropy scoring, and external pruners."""
+"""Abstract interfaces for embeddings, conditional entropy scoring, pruners, and scope graph parsers."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Sequence
+from typing import Optional, Sequence
 
 import numpy as np
+
+from scoperf.models import ConditionalScopeGraph, UnitScopePrediction
 
 
 class Embedder(ABC):
@@ -54,3 +56,32 @@ class SentencePrunerScorer(ABC):
     @abstractmethod
     def score_sentences(self, query: str, sentences: Sequence[str]) -> list[float]:
         """Return a relevance/keep probability score for each sentence in [0, 1]."""
+
+
+class ScopeGraphParser(ABC):
+    """Abstract domain-agnostic Conditional Scope Graph parser.
+
+    Replaces brittle domain-specific regexes with pluggable probabilistic unit role
+    classification (scope_anchor_major / scope_anchor_local / operative / qualifier / continuation)
+    and intra-chunk + cross-chunk dependency edge prediction (parent_of / qualifies / refers_to).
+    """
+
+    name: str = "base_scope_parser"
+
+    @abstractmethod
+    def predict_units(self, unit_texts: Sequence[str]) -> list[UnitScopePrediction]:
+        """Predicts canonical discourse roles, onset/bind probabilities, and cross-ref keys."""
+
+    @abstractmethod
+    def build_scope_graph(
+        self,
+        doc_id: str,
+        unit_texts: Sequence[str],
+        predictions: Optional[Sequence[UnitScopePrediction]] = None,
+        unit_chunk_ids: Optional[dict[int, str]] = None,
+    ) -> ConditionalScopeGraph:
+        """Constructs a document-level ConditionalScopeGraph (parent, qualifier, and cross-ref edges)."""
+
+    def unload(self) -> None:
+        """Optional hook to release GPU/accelerator memory for neural parsers."""
+        return None
