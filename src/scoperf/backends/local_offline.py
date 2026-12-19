@@ -49,9 +49,10 @@ def char_ngram_tokens(text: str) -> list[str]:
 class LocalTfidfSvdEmbedder(Embedder):
     """Deterministic local dense embedder built on TF-IDF + truncated SVD projection."""
 
-    def __init__(self, max_dim: int = 256, min_df: int = 1):
+    def __init__(self, max_dim: int = 256, min_df: int = 1, max_vocab: int = 12000):
         self.max_dim = max_dim
         self.min_df = min_df
+        self.max_vocab = max_vocab
         self.vocab: dict[str, int] = {}
         self.idf: np.ndarray | None = None
         self.projection: np.ndarray | None = None
@@ -65,7 +66,11 @@ class LocalTfidfSvdEmbedder(Embedder):
         for toks in tokenized:
             doc_freq.update(set(toks))
 
-        terms = [t for t, df in sorted(doc_freq.items()) if df >= self.min_df]
+        filtered = [(t, df) for t, df in doc_freq.items() if df >= self.min_df]
+        if len(filtered) > self.max_vocab:
+            filtered.sort(key=lambda x: (-x[1], x[0]))
+            filtered = filtered[: self.max_vocab]
+        terms = sorted(t for t, _ in filtered)
         self.vocab = {t: idx for idx, t in enumerate(terms)}
         vocab_size = len(self.vocab)
         if vocab_size == 0:
@@ -82,8 +87,22 @@ class LocalTfidfSvdEmbedder(Embedder):
         if dim < 1:
             self.projection = np.eye(vocab_size, 1, dtype=np.float64)
             return self
-        _, _, vt = np.linalg.svd(tfidf, full_matrices=False)
-        self.projection = vt[:dim].T
+
+        if min(tfidf.shape[0], tfidf.shape[1]) <= max(dim * 2, 512):
+            _, _, vt = np.linalg.svd(tfidf, full_matrices=False)
+            self.projection = vt[:dim].T
+        else:
+            # Deterministic Randomized Truncated SVD (Halko-Martinsson-Tropp 2011) for large corpora
+            rng = np.random.default_rng(42)
+            oversample = min(dim + 16, tfidf.shape[0], tfidf.shape[1])
+            omega = rng.standard_normal((tfidf.shape[1], oversample))
+            y = tfidf @ omega
+            # One power iteration for sharper singular spectrum
+            y = tfidf @ (tfidf.T @ y)
+            q, _ = np.linalg.qr(y, mode="reduced")
+            b_mat = q.T @ tfidf
+            _, _, vt = np.linalg.svd(b_mat, full_matrices=False)
+            self.projection = vt[:dim].T
         return self
 
     def _build_tfidf_matrix(self, tokenized: Sequence[list[str]]) -> np.ndarray:

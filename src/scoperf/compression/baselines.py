@@ -1,4 +1,9 @@
-"""Baseline context compressors: NoCompression, AbsoluteEntropy, IsolatedMI, and ExternalPrunerBaseline."""
+"""Baseline context compressors and domain-agnostic CandidateUnit graph alignment.
+
+Includes: NoCompression, AbsoluteEntropyCompressor, IsolatedMICompressor, ExternalPrunerBaseline,
+and `extract_candidate_units` supporting intra-chunk (`parent_of`, `proviso_of`/`qualifies`)
+as well as cross-chunk (`refers_to`/`defined_in`) Conditional Scope Graph edges.
+"""
 
 from __future__ import annotations
 
@@ -10,13 +15,15 @@ from typing import Sequence
 from scoperf.backends.base import ConditionalEntropyScorer, SentencePrunerScorer
 from scoperf.backends.local_offline import tokenize_zh_en
 from scoperf.chunking.amrf_chunker import is_proviso_text
-from scoperf.models import Chunk
+from scoperf.models import Chunk, normalize_scope_role
+from scoperf.scope_graph.prototypes import extract_structural_geometry
 
 CONSTRAINT_PATTERN = re.compile(
-    r"(?:禁止|避免|严禁|切勿|勿|不可|不能|不要|无需|必须|不得|除外|但书|不推荐|"
-    r"shall\s+not|must\s+not|may\s+not|prohibited|forbidden|unless|except|provided,?\s+however|notwithstanding|"
-    r"within\s+\d+\s+(?:business\s+|calendar\s+)?(?:days?|months?|years?)|"
-    r"≤|≥|<|>|℃|°c|分钟|日内|工作日|cm|斤|\$[\d,]+|\d+%)",
+    r"(?:禁止|避免|严禁|切勿|勿|不可|不能|不要|无需|必须|不得|除外|但书|不推荐|禁忌|禁用|免责|"
+    r"shall\s+not|must\s+not|may\s+not|prohibited|forbidden|contraindicated|deprecated|excluded|"
+    r"unless|except|provided,?\s+however|notwithstanding|"
+    r"within\s+\d+\s+(?:business\s+|calendar\s+)?(?:days?|months?|years?|hours?)|"
+    r"≤|≥|<|>|℃|°c|mg|mL|分钟|日内|工作日|\$[\d,]+|\d+%)",
     re.IGNORECASE,
 )
 
@@ -30,25 +37,42 @@ class CandidateUnit:
     role: str
     parent_text: str
     anchor_global_idx: int | None
+    doc_id: str = ""
+    canonical_role: str = "operative"
+    qualifier_prob: float = 0.0
     proviso_global_indices: list[int] = field(default_factory=list)
     governed_main_idx: int | None = None
+    cross_ref_global_indices: list[int] = field(default_factory=list)
     has_constraint: bool = False
     is_proviso: bool = False
     tokens: set[str] = field(default_factory=set)
 
 
 def extract_candidate_units(chunks: Sequence[Chunk]) -> list[CandidateUnit]:
-    """Flattens retrieved chunks into CandidateUnits preserving parent and proviso scope edges."""
+    """Flattens retrieved chunks into CandidateUnits preserving intra-chunk and cross-chunk scope edges."""
     candidates: list[CandidateUnit] = []
     seen_anchor_text_to_idx: dict[tuple[str, str], int] = {}
+    doc_unit_to_global: dict[tuple[str, int], int] = {}
     g_idx = 0
 
     for c_idx, chunk in enumerate(chunks):
         parent_header = chunk.rf_meta.parent_header if chunk.rf_meta else ""
-        chunk_unit_texts = [u.text for u in chunk.units] if chunk.units else [
-            ln.strip() for ln in chunk.text.splitlines() if ln.strip()
-        ]
+        chunk_unit_texts = (
+            [u.text for u in chunk.units]
+            if chunk.units
+            else [ln.strip() for ln in chunk.text.splitlines() if ln.strip()]
+        )
         chunk_roles = [u.role for u in chunk.units] if chunk.units else ["body"] * len(chunk_unit_texts)
+        chunk_canonical_roles = (
+            [u.canonical_role for u in chunk.units]
+            if chunk.units
+            else [normalize_scope_role(r) for r in chunk_roles]
+        )
+        chunk_qual_probs = (
+            [u.qualifier_prob for u in chunk.units]
+            if chunk.units
+            else [0.0] * len(chunk_unit_texts)
+        )
         chunk_unit_indices = (
             [u.index for u in chunk.units]
             if chunk.units
@@ -69,6 +93,9 @@ def extract_candidate_units(chunks: Sequence[Chunk]) -> list[CandidateUnit]:
                         role="item_header",
                         parent_text="",
                         anchor_global_idx=None,
+                        doc_id=chunk.doc_id,
+                        canonical_role="scope_anchor_local",
+                        qualifier_prob=0.0,
                         has_constraint=False,
                         is_proviso=False,
                         tokens=set(tokenize_zh_en(parent_header)),
@@ -80,16 +107,29 @@ def extract_candidate_units(chunks: Sequence[Chunk]) -> list[CandidateUnit]:
         doc_idx_to_global: dict[int, int] = {}
         last_main_global: int | None = None
 
-        for l_idx, (u_idx, u_text, u_role) in enumerate(zip(chunk_unit_indices, chunk_unit_texts, chunk_roles)):
-            is_header = u_role in ("h1", "item_header") or bool(
-                re.match(
-                    r"^(?:##?\s+\S+|[一二三四五六七八九十]+、|第[一二三四五六七八九十百千0-9]+[章条]|"
-                    r"ARTICLE\s+[IVXLC0-9]+|Section\s+\d+|Clause\s+\d+|\d+(?:\.\d+)*\.?\s+\S+)",
-                    u_text,
-                    re.IGNORECASE,
+        for l_idx, (u_idx, u_text, u_role, c_role, q_prob) in enumerate(
+            zip(
+                chunk_unit_indices,
+                chunk_unit_texts,
+                chunk_roles,
+                chunk_canonical_roles,
+                chunk_qual_probs,
+            )
+        ):
+            geom = extract_structural_geometry(u_text)
+            is_header = (
+                c_role in ("scope_anchor_major", "scope_anchor_local")
+                or u_role in ("h1", "item_header")
+                or (
+                    not chunk.units
+                    and (geom.is_major_outline or (geom.is_local_outline and len(u_text.strip()) <= 95))
                 )
             )
-            proviso_flag = (u_role == "proviso") or is_proviso_text(u_text)
+            qualifier_flag = (
+                c_role == "qualifier"
+                or u_role == "proviso"
+                or (not chunk.units and is_proviso_text(u_text))
+            )
 
             anchor_ref = None
             if is_header:
@@ -112,37 +152,63 @@ def extract_candidate_units(chunks: Sequence[Chunk]) -> list[CandidateUnit]:
                 chunk_idx=c_idx,
                 unit_index=u_idx,
                 text=u_text,
-                role="item_header" if is_header else ("proviso" if proviso_flag else u_role),
+                role="item_header" if is_header else ("proviso" if qualifier_flag else u_role),
                 parent_text=parent_header,
                 anchor_global_idx=anchor_ref,
-                governed_main_idx=last_main_global if (proviso_flag and last_main_global is not None) else None,
+                doc_id=chunk.doc_id,
+                canonical_role=(
+                    c_role
+                    if c_role
+                    else ("scope_anchor_local" if is_header else ("qualifier" if qualifier_flag else "operative"))
+                ),
+                qualifier_prob=q_prob if q_prob > 0.0 else (0.75 if qualifier_flag else 0.0),
+                governed_main_idx=last_main_global if (qualifier_flag and last_main_global is not None) else None,
                 has_constraint=bool(CONSTRAINT_PATTERN.search(u_text)),
-                is_proviso=proviso_flag,
+                is_proviso=qualifier_flag,
                 tokens=set(tokenize_zh_en(u_text)),
             )
             candidates.append(cand)
             doc_idx_to_global[u_idx] = g_idx
+            doc_unit_to_global[(chunk.doc_id, u_idx)] = g_idx
 
-            if proviso_flag and last_main_global is not None and last_main_global != g_idx:
+            if qualifier_flag and last_main_global is not None and last_main_global != g_idx:
                 candidates[last_main_global].proviso_global_indices.append(g_idx)
             elif not is_header:
                 last_main_global = g_idx
 
             g_idx += 1
 
-        # Reconcile explicit ScopeEdges from chunk.rf_meta if present
+        # Reconcile explicit intra-chunk ScopeEdges from chunk.rf_meta if present
         if chunk.rf_meta and chunk.rf_meta.scope_edges:
             for edge in chunk.rf_meta.scope_edges:
                 src_g = doc_idx_to_global.get(edge.src_unit_index)
                 dst_g = doc_idx_to_global.get(edge.dst_unit_index)
                 if src_g is None or dst_g is None:
                     continue
-                if edge.relation == "parent_of":
+                if edge.is_parent_edge:
                     candidates[dst_g].anchor_global_idx = src_g
-                elif edge.relation == "proviso_of":
+                elif edge.is_qualifier_edge:
                     if dst_g not in candidates[src_g].proviso_global_indices:
                         candidates[src_g].proviso_global_indices.append(dst_g)
                     candidates[dst_g].governed_main_idx = src_g
+                    candidates[dst_g].is_proviso = True
+
+    # Pass 2: Reconcile cross-chunk reference edges ('refers_to' / 'defined_in') across all retrieved chunks
+    for chunk in chunks:
+        if not chunk.rf_meta:
+            continue
+        all_cross = list(chunk.rf_meta.cross_chunk_edges) + [
+            e for e in chunk.rf_meta.scope_edges if e.is_cross_ref_edge
+        ]
+        for edge in all_cross:
+            if not edge.is_cross_ref_edge:
+                continue
+            src_g = doc_unit_to_global.get((chunk.doc_id, edge.src_unit_index))
+            dst_g = doc_unit_to_global.get((chunk.doc_id, edge.dst_unit_index))
+            if src_g is None or dst_g is None or src_g == dst_g:
+                continue
+            if dst_g not in candidates[src_g].cross_ref_global_indices:
+                candidates[src_g].cross_ref_global_indices.append(dst_g)
 
     return candidates
 

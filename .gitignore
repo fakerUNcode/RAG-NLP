@@ -4,6 +4,8 @@ __pycache__/
 *$py.class
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+htmlcov/
 .venv/
 venv/
 env/
@@ -23,10 +25,15 @@ outputs/*
 *.pt
 *.bin
 *.safetensors
+*.log
 
-# IDE / OS / Cloud Sync
+# IDE / OS / Office temp lock files / Cloud Sync
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+~$*
+.~*
+*.tmp
+*.bak
 *.baiduyun.*

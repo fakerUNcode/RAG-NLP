@@ -11,7 +11,9 @@ Pipeline (100% offline, zero downloads):
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -22,9 +24,14 @@ HTML_PATH = REPO_ROOT / "outputs" / "ScopeRF-RAG_项目结题报告.print.html"
 PDF_PATH = DELIV_DIR / "ScopeRF-RAG_项目结题报告.pdf"
 PREVIEW_DIR = REPO_ROOT / "outputs" / "report_pdf_preview"
 
-PANDOC_EXE = r"C:\Program Files\Pandoc\pandoc.exe"
-CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-EDGE_EXE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+PANDOC_EXE = os.environ.get("PANDOC_EXE") or shutil.which("pandoc") or r"C:\Program Files\Pandoc\pandoc.exe"
+CHROME_EXE = (
+    os.environ.get("CHROME_EXE")
+    or shutil.which("google-chrome")
+    or shutil.which("chromium")
+    or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+)
+EDGE_EXE = os.environ.get("EDGE_EXE") or shutil.which("msedge") or r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 ACADEMIC_CSS = r"""
 @page {

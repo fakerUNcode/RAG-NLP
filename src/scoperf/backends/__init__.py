@@ -1,11 +1,15 @@
-"""Backend exports for ScopeRF-RAG."""
+"""Backend interfaces and implementations for ScopeRF-RAG."""
 
-from .base import ConditionalEntropyScorer, Embedder, SentencePrunerScorer
+from .base import (
+    ConditionalEntropyScorer,
+    Embedder,
+    ScopeGraphParser,
+    SentencePrunerScorer,
+)
 from .local_offline import (
     BM25Retriever,
     InterpolatedNgramEntropyScorer,
     LocalTfidfSvdEmbedder,
-    char_ngram_tokens,
     tokenize_zh_en,
 )
 
@@ -13,9 +17,9 @@ __all__ = [
     "Embedder",
     "ConditionalEntropyScorer",
     "SentencePrunerScorer",
+    "ScopeGraphParser",
     "LocalTfidfSvdEmbedder",
-    "BM25Retriever",
     "InterpolatedNgramEntropyScorer",
+    "BM25Retriever",
     "tokenize_zh_en",
-    "char_ngram_tokens",
 ]
