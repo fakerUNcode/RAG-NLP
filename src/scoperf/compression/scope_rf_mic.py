@@ -13,12 +13,15 @@ Maximization over a Conditional Scope Graph:
          B(u; S) = A_scope(u) \\ S (parent anchor + bidirectional qualifiers + optional 1-hop cross-refs);
          low-confidence distractors remain singletons {u} and never hijack budget via closure expansion.
   2. Dual-Pass Bundle Cost-Effective Marginal Submodular Greedy (Khuller-Moss-Naor 1999):
+       - Converts scores to unified information-theoretic weights (bits) and applies convex
+         sharpening w(u) = b(u)^gamma (default gamma = 2.0) so high-confidence evidence dominates
+         accumulated low-score short fragments while preserving monotone submodularity.
        - Evaluates marginal utility Delta F(B | S) and incremental character cost cost(B) on the
          ENTIRE atomic bundle B = B(u; S) rather than only the seed unit u.
-       - Runs both Pass 1 (cost-normalized density Delta F(B | S) / cost(B)) and Pass 2
-         (unnormalized marginal gain Delta F(B | S)), returning argmax_{S in {S_density, S_gain}} F(S)
-         to eliminate length bias against multi-sentence scope-closed bundles while preserving
-         the standard (1 - 1/e)/2 budgeted submodular approximation structure.
+       - Runs both Pass 1 (per-unit smoothed density Delta F(B | S) / (cost(B) + c0 * |B|) to
+         prevent short boilerplate fragments from hijacking the ratio) and Pass 2 (unnormalized
+         marginal gain Delta F(B | S)), returning argmax_{S in {S_density, S_gain}} F(S) while
+         enforcing the exact character budget cost(S) <= B.
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ class ScopeRFMICompressor(BaseCompressor):
         # Deprecated additive biases default to 0.0 (kept solely for A/B ablation & backward compat)
         constraint_bonus: float = 0.0,
         proviso_bonus: float = 0.0,
-        redundancy_penalty: float = 0.25,
+        redundancy_penalty: float = 0.0,
         enforce_anchor_closure: bool = True,
         enforce_proviso_closure: bool = True,
         enforce_cross_ref_closure: bool = True,
@@ -55,8 +58,10 @@ class ScopeRFMICompressor(BaseCompressor):
         confidence_gate_rel_ratio: float = 0.45,
         mi_gate_threshold: float = 0.05,
         # Submodular utility sharpening & strictness
-        score_sharpening: float = 1.5,
+        score_sharpening: float = 2.0,
+        density_length_floor: float = 80.0,
         strict_qualifier_closure: bool = False,
+        ranking_preserving: bool = True,
         use_legacy_additive_bias: bool = False,
         label: str | None = None,
     ):
@@ -78,7 +83,9 @@ class ScopeRFMICompressor(BaseCompressor):
         self.confidence_gate_rel_ratio = confidence_gate_rel_ratio
         self.mi_gate_threshold = mi_gate_threshold
         self.score_sharpening = score_sharpening
+        self.density_length_floor = max(0.0, float(density_length_floor))
         self.strict_qualifier_closure = strict_qualifier_closure
+        self.ranking_preserving = ranking_preserving
         self.use_legacy_additive_bias = use_legacy_additive_bias
 
         if label:
@@ -178,6 +185,10 @@ class ScopeRFMICompressor(BaseCompressor):
                 w = -math.log2(max(1.0 - p_clipped, eps))
             else:
                 w = s
+            # Convex utility sharpening preserves monotone submodularity while preventing
+            # accumulated low-score fragments from outscoring high-confidence operative clauses.
+            if not self.use_legacy_additive_bias and self.score_sharpening > 1.0 and w > 0.0:
+                w = w ** self.score_sharpening
             # Optional multiplicative bonus strictly gated by confidence gate (zero effect on distractors)
             if (
                 not self.use_legacy_additive_bias
@@ -396,7 +407,8 @@ class ScopeRFMICompressor(BaseCompressor):
 
                 marginal = self._bundle_marginal_gain(bundle, by_idx, weights, selected_tokens)
                 if mode == "density":
-                    key = marginal / max(float(cost), 1.0)
+                    eff_cost = float(cost) + self.density_length_floor * len(bundle)
+                    key = marginal / max(eff_cost, 1.0)
                 else:
                     key = marginal
 
@@ -419,6 +431,51 @@ class ScopeRFMICompressor(BaseCompressor):
         obj = self._evaluate_set_objective(selected_order, by_idx, weights)
         return selected, obj
 
+    def _run_ranking_preserving_pass(
+        self,
+        by_idx: dict[int, CandidateUnit],
+        weights: dict[int, float],
+        gate: dict[int, bool],
+        budget_chars: int,
+        anchor_children: dict[int, list[int]],
+    ) -> set[int]:
+        """Ranking-preserving confidence-gated atomic closure selection.
+
+        Visits units strictly in descending order of their base utility weight w(u).
+        When a unit clears the confidence gate and carries scope dependencies, its atomic
+        closure bundle is pulled into the budget; when no scope edges exist, selection is
+        mathematically identical to the upstream ranker (zero-degradation guarantee).
+        """
+        selected: set[int] = set()
+        used_chars = 0
+        ordered_indices = sorted(by_idx.keys(), key=lambda i: (-weights[i], i))
+
+        for idx in ordered_indices:
+            if idx in selected:
+                continue
+            resolved = self._feasible_bundle(
+                idx=idx,
+                by_idx=by_idx,
+                selected=selected,
+                used_chars=used_chars,
+                budget_chars=budget_chars,
+                gate_open=gate.get(idx, False),
+                anchor_children=anchor_children,
+            )
+            if resolved is None:
+                unit_cost = len(by_idx[idx].text) + 1
+                if not selected or used_chars + unit_cost <= budget_chars:
+                    resolved = ([idx], unit_cost)
+                else:
+                    continue
+            bundle, cost = resolved
+            for b in bundle:
+                if b not in selected:
+                    selected.add(b)
+            used_chars += cost
+
+        return selected
+
     def compress(self, query: str, chunks: Sequence[Chunk]) -> str:
         raw_text = "\n".join(c.text for c in chunks)
         if not raw_text:
@@ -438,25 +495,33 @@ class ScopeRFMICompressor(BaseCompressor):
         _, gate = self._compute_confidence_gate(raw_scores)
         weights = self._unit_utility_weights(raw_scores, gate, candidates)
 
-        # Dual-Pass Budgeted Submodular Maximization: argmax_{S in {S_density, S_gain}} F(S)
-        sel_density, obj_density = self._run_greedy_pass(
-            mode="density",
-            by_idx=by_idx,
-            weights=weights,
-            gate=gate,
-            budget_chars=budget_chars,
-            anchor_children=anchor_children,
-        )
-        sel_gain, obj_gain = self._run_greedy_pass(
-            mode="gain",
-            by_idx=by_idx,
-            weights=weights,
-            gate=gate,
-            budget_chars=budget_chars,
-            anchor_children=anchor_children,
-        )
-
-        selected = sel_gain if obj_gain > obj_density + 1e-12 else sel_density
+        if self.ranking_preserving and not self.use_legacy_additive_bias:
+            selected = self._run_ranking_preserving_pass(
+                by_idx=by_idx,
+                weights=weights,
+                gate=gate,
+                budget_chars=budget_chars,
+                anchor_children=anchor_children,
+            )
+        else:
+            # Dual-Pass Budgeted Submodular Maximization: argmax_{S in {S_density, S_gain}} F(S)
+            sel_density, obj_density = self._run_greedy_pass(
+                mode="density",
+                by_idx=by_idx,
+                weights=weights,
+                gate=gate,
+                budget_chars=budget_chars,
+                anchor_children=anchor_children,
+            )
+            sel_gain, obj_gain = self._run_greedy_pass(
+                mode="gain",
+                by_idx=by_idx,
+                weights=weights,
+                gate=gate,
+                budget_chars=budget_chars,
+                anchor_children=anchor_children,
+            )
+            selected = sel_gain if obj_gain > obj_density + 1e-12 else sel_density
 
         if not selected and candidates:
             top = max(candidates, key=lambda u: weights[u.global_idx])

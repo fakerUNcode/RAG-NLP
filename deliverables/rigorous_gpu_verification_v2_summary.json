@@ -1,0 +1,728 @@
+{
+  "version": "ScopeRF-RAG v2.2 (Ranking-Preserving Confidence-Gated Closure + De-Anchored Prototypes)",
+  "date": "2026-12-20",
+  "hardware": "NVIDIA GeForce RTX 5080 Laptop GPU (16 GB VRAM, Blackwell sm_120, Studio 621.47, CUDA 12.8)",
+  "p0a_headerless_contractnli_n207_v22": {
+    "protocol": "Anti-Circularity Headerless ContractNLI GPU Verification (ScopeRF-RAG v2.0)",
+    "gpu": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "n_items": 207,
+    "n_distractors": 3,
+    "budget": 0.45,
+    "models": {
+      "embed": "/home/alibaba/projects/ScopeRF-RAG/.hf_cache/bge-base-en-v1.5",
+      "mi": "/home/alibaba/projects/ScopeRF-RAG/.hf_cache/qwen2.5-0.5b",
+      "pruner": "/home/alibaba/projects/ScopeRF-RAG/.hf_cache/provence-debertav3",
+      "judge": "/home/alibaba/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c"
+    },
+    "results": [
+      {
+        "name": "NoCompression",
+        "Kept_Ratio": 1.0,
+        "NLI_Accuracy": 0.6329,
+        "NLI_Accuracy_CI95": [
+          0.5604,
+          0.6957
+        ],
+        "Polarity_Flip_Rate": 0.0,
+        "PFR_CI95": [
+          0.0,
+          0.0
+        ],
+        "Flip_Count": 0,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 0.0,
+        "Judge_Latency_ms": 138.2,
+        "Judge_Speedup": 1.0
+      },
+      {
+        "name": "IsolatedMI(r=0.45)",
+        "Kept_Ratio": 0.4271,
+        "NLI_Accuracy": 0.5845,
+        "NLI_Accuracy_CI95": [
+          0.5169,
+          0.6522
+        ],
+        "Polarity_Flip_Rate": 0.1908,
+        "PFR_CI95": [
+          0.1298,
+          0.2595
+        ],
+        "Flip_Count": 25,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 248.5,
+        "Judge_Latency_ms": 97.2,
+        "Judge_Speedup": 1.42
+      },
+      {
+        "name": "ScopeRF-MIC-v2(r=0.45)",
+        "Kept_Ratio": 0.4313,
+        "NLI_Accuracy": 0.57,
+        "NLI_Accuracy_CI95": [
+          0.5024,
+          0.6377
+        ],
+        "Polarity_Flip_Rate": 0.1908,
+        "PFR_CI95": [
+          0.1298,
+          0.2595
+        ],
+        "Flip_Count": 25,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 269.6,
+        "Judge_Latency_ms": 94.9,
+        "Judge_Speedup": 1.46
+      },
+      {
+        "name": "Provence-Raw(r=0.45)",
+        "Kept_Ratio": 0.4222,
+        "NLI_Accuracy": 0.657,
+        "NLI_Accuracy_CI95": [
+          0.5942,
+          0.7246
+        ],
+        "Polarity_Flip_Rate": 0.1298,
+        "PFR_CI95": [
+          0.0763,
+          0.1908
+        ],
+        "Flip_Count": 17,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 60.8,
+        "Judge_Latency_ms": 95.1,
+        "Judge_Speedup": 1.45
+      },
+      {
+        "name": "Provence+ScopeRF-v1-Legacy(r=0.45)",
+        "Kept_Ratio": 0.4158,
+        "NLI_Accuracy": 0.6232,
+        "NLI_Accuracy_CI95": [
+          0.5604,
+          0.6908
+        ],
+        "Polarity_Flip_Rate": 0.1527,
+        "PFR_CI95": [
+          0.0916,
+          0.2137
+        ],
+        "Flip_Count": 20,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 61.2,
+        "Judge_Latency_ms": 89.3,
+        "Judge_Speedup": 1.55
+      },
+      {
+        "name": "Provence+ScopeRF-v2-Gated(r=0.45)",
+        "Kept_Ratio": 0.4239,
+        "NLI_Accuracy": 0.6473,
+        "NLI_Accuracy_CI95": [
+          0.5845,
+          0.715
+        ],
+        "Polarity_Flip_Rate": 0.1298,
+        "PFR_CI95": [
+          0.0687,
+          0.1832
+        ],
+        "Flip_Count": 17,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 59.6,
+        "Judge_Latency_ms": 91.2,
+        "Judge_Speedup": 1.52
+      }
+    ],
+    "mcnemar_significance": {
+      "v2_gated_vs_provence_raw": {
+        "a_wins": 2,
+        "b_wins": 4,
+        "p_value": 0.6875
+      },
+      "v2_gated_vs_v1_legacy": {
+        "a_wins": 11,
+        "b_wins": 6,
+        "p_value": 0.332306
+      }
+    }
+  },
+  "p0a_prefixed_v20_reference": {
+    "note": "Archived pre-fix baseline prior to convex sharpening + ranking-preserving closure",
+    "results": [
+      {
+        "name": "NoCompression",
+        "Kept_Ratio": 1.0,
+        "NLI_Accuracy": 0.6329,
+        "NLI_Accuracy_CI95": [
+          0.5604,
+          0.6957
+        ],
+        "Polarity_Flip_Rate": 0.0,
+        "PFR_CI95": [
+          0.0,
+          0.0
+        ],
+        "Flip_Count": 0,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 0.0,
+        "Judge_Latency_ms": 142.5,
+        "Judge_Speedup": 1.0
+      },
+      {
+        "name": "IsolatedMI(r=0.45)",
+        "Kept_Ratio": 0.4271,
+        "NLI_Accuracy": 0.5845,
+        "NLI_Accuracy_CI95": [
+          0.5169,
+          0.6522
+        ],
+        "Polarity_Flip_Rate": 0.1908,
+        "PFR_CI95": [
+          0.1298,
+          0.2595
+        ],
+        "Flip_Count": 25,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 154.1,
+        "Judge_Latency_ms": 88.8,
+        "Judge_Speedup": 1.6
+      },
+      {
+        "name": "ScopeRF-MIC-v2(r=0.45)",
+        "Kept_Ratio": 0.4111,
+        "NLI_Accuracy": 0.5217,
+        "NLI_Accuracy_CI95": [
+          0.4541,
+          0.5845
+        ],
+        "Polarity_Flip_Rate": 0.2901,
+        "PFR_CI95": [
+          0.2137,
+          0.3664
+        ],
+        "Flip_Count": 38,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 206.5,
+        "Judge_Latency_ms": 87.7,
+        "Judge_Speedup": 1.62
+      },
+      {
+        "name": "Provence-Raw(r=0.45)",
+        "Kept_Ratio": 0.4222,
+        "NLI_Accuracy": 0.657,
+        "NLI_Accuracy_CI95": [
+          0.5942,
+          0.7246
+        ],
+        "Polarity_Flip_Rate": 0.1298,
+        "PFR_CI95": [
+          0.0763,
+          0.1908
+        ],
+        "Flip_Count": 17,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 50.0,
+        "Judge_Latency_ms": 93.7,
+        "Judge_Speedup": 1.52
+      },
+      {
+        "name": "Provence+ScopeRF-v1-Legacy(r=0.45)",
+        "Kept_Ratio": 0.4137,
+        "NLI_Accuracy": 0.6232,
+        "NLI_Accuracy_CI95": [
+          0.5604,
+          0.6908
+        ],
+        "Polarity_Flip_Rate": 0.1527,
+        "PFR_CI95": [
+          0.0916,
+          0.2137
+        ],
+        "Flip_Count": 20,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 43.5,
+        "Judge_Latency_ms": 95.4,
+        "Judge_Speedup": 1.49
+      },
+      {
+        "name": "Provence+ScopeRF-v2-Gated(r=0.45)",
+        "Kept_Ratio": 0.419,
+        "NLI_Accuracy": 0.6473,
+        "NLI_Accuracy_CI95": [
+          0.5845,
+          0.7101
+        ],
+        "Polarity_Flip_Rate": 0.1298,
+        "PFR_CI95": [
+          0.0763,
+          0.1908
+        ],
+        "Flip_Count": 17,
+        "Base_Correct_Total": 131,
+        "Comp_Latency_ms": 43.5,
+        "Judge_Latency_ms": 95.7,
+        "Judge_Speedup": 1.49
+      }
+    ],
+    "mcnemar_significance": {
+      "v2_gated_vs_provence_raw": {
+        "a_wins": 5,
+        "b_wins": 7,
+        "p_value": 0.774414
+      },
+      "v2_gated_vs_v1_legacy": {
+        "a_wins": 8,
+        "b_wins": 3,
+        "p_value": 0.226562
+      }
+    }
+  },
+  "p0b_week2_week3_phase1_vs_v22": {
+    "phase1_hardware": {
+      "gpu_name": "NVIDIA GeForce RTX 5080 Laptop GPU",
+      "vram_limit_gb": 16,
+      "stage_a_bge_peak_vram_mb": 528.6,
+      "stage_b_mi_provence_peak_vram_mb": 2113.2,
+      "stage_c_qwen3_4b_peak_vram_mb": 8274.0,
+      "stage_a_sec": 34.12,
+      "stage_b_sec": 84.15,
+      "stage_c_sec": 32.22
+    },
+    "v22_hardware": {
+      "gpu_name": "NVIDIA GeForce RTX 5080 Laptop GPU",
+      "vram_limit_gb": 16,
+      "stage_a_bge_peak_vram_mb": 528.6,
+      "stage_b_mi_provence_peak_vram_mb": 2093.5,
+      "stage_c_qwen3_4b_peak_vram_mb": 8274.0,
+      "stage_a_sec": 31.27,
+      "stage_b_sec": 114.32,
+      "stage_c_sec": 31.2
+    },
+    "stage_a_chunking_v22": [
+      {
+        "name": "FixedChar(360)",
+        "metrics": {
+          "Boundary_Precision": 0.030565693430656935,
+          "Boundary_Recall": 0.5,
+          "Boundary_F1": 0.05760963026655202,
+          "Boundary_F1_Tol1": 0.08168529664660361,
+          "Pk_Error": 0.7351008024717463,
+          "WindowDiff_Error": 0.9209414221643009,
+          "Span_Integrity_Rate": 0.22535211267605634,
+          "Contamination_Rate": 0.025,
+          "Total_Chunks": 2200.0,
+          "Embed_Calls": 0.0,
+          "Latency_Sec": 0.01,
+          "Proviso_Edges": 0.0
+        }
+      },
+      {
+        "name": "SymSemantic(buf=1,p=80)",
+        "metrics": {
+          "Boundary_Precision": 0.02872531418312388,
+          "Boundary_Recall": 0.23880597014925373,
+          "Boundary_F1": 0.05128205128205128,
+          "Boundary_F1_Tol1": 0.12660256410256412,
+          "Pk_Error": 0.7385947941122897,
+          "WindowDiff_Error": 0.8823983720210448,
+          "Span_Integrity_Rate": 0.6103286384976526,
+          "Contamination_Rate": 0.0392156862745098,
+          "Total_Chunks": 1122.0,
+          "Embed_Calls": 3081.0,
+          "Latency_Sec": 5.03,
+          "Proviso_Edges": 0.0
+        }
+      },
+      {
+        "name": "AMRF(LP,aniso=True,ms=True)",
+        "metrics": {
+          "Boundary_Precision": 0.09871668311944719,
+          "Boundary_Recall": 0.746268656716418,
+          "Boundary_F1": 0.17436791630340018,
+          "Boundary_F1_Tol1": 0.17785527462946818,
+          "Pk_Error": 0.6803201110559277,
+          "WindowDiff_Error": 0.7947793413415163,
+          "Span_Integrity_Rate": 0.8732394366197183,
+          "Contamination_Rate": 0.019588638589618023,
+          "Total_Chunks": 1021.0,
+          "Embed_Calls": 3081.0,
+          "Latency_Sec": 3.33,
+          "Proviso_Edges": 142.0
+        }
+      }
+    ],
+    "stage_a_retrieval_v22": [
+      {
+        "chunker": "FixedChar(360)",
+        "retriever": "dense",
+        "metrics": {
+          "HitRate@5": 0.10833333333333334,
+          "Recall@5": 0.05724206349206349,
+          "MRR@5": 0.03902777777777778,
+          "NDCG@5": 0.02694139122804167
+        }
+      },
+      {
+        "chunker": "FixedChar(360)",
+        "retriever": "hybrid",
+        "metrics": {
+          "HitRate@5": 0.10833333333333334,
+          "Recall@5": 0.05238095238095238,
+          "MRR@5": 0.034861111111111114,
+          "NDCG@5": 0.02533174498368507
+        }
+      },
+      {
+        "chunker": "SymSemantic(buf=1,p=80)",
+        "retriever": "dense",
+        "metrics": {
+          "HitRate@5": 0.16666666666666666,
+          "Recall@5": 0.10383597883597884,
+          "MRR@5": 0.05930555555555555,
+          "NDCG@5": 0.049882189825439495
+        }
+      },
+      {
+        "chunker": "SymSemantic(buf=1,p=80)",
+        "retriever": "hybrid",
+        "metrics": {
+          "HitRate@5": 0.175,
+          "Recall@5": 0.09636243386243386,
+          "MRR@5": 0.06527777777777778,
+          "NDCG@5": 0.04833545409124101
+        }
+      },
+      {
+        "chunker": "AMRF(LP,aniso=True,ms=True)",
+        "retriever": "dense",
+        "metrics": {
+          "HitRate@5": 0.175,
+          "Recall@5": 0.10231150793650794,
+          "MRR@5": 0.06694444444444445,
+          "NDCG@5": 0.05188931939592553
+        }
+      },
+      {
+        "chunker": "AMRF(LP,aniso=True,ms=True)",
+        "retriever": "hybrid",
+        "metrics": {
+          "HitRate@5": 0.15833333333333333,
+          "Recall@5": 0.0801388888888889,
+          "MRR@5": 0.05777777777777778,
+          "NDCG@5": 0.04272773600614686
+        }
+      }
+    ],
+    "stage_b_sandbox_r045_v22": [
+      {
+        "name": "NoCompression",
+        "metrics": {
+          "Kept_Ratio": 1.0,
+          "Compression_Reduction": 0.0,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 1.0,
+          "Latency_ms_per_q": 0.0
+        }
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4392728300305083,
+          "Compression_Reduction": 0.5607271699694917,
+          "Evidence_Retention": 0.23076923076923078,
+          "SCR_Parent_Closure": 0.9230769230769231,
+          "ESR_Proviso_Survival": 0.2,
+          "Constraint_Survival": 0.15384615384615385,
+          "Scope_Safe_Rate": 0.15384615384615385,
+          "Info_Density_Gain": 0.5253437385444564,
+          "Latency_ms_per_q": 0.9
+        }
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4439392034467904,
+          "Compression_Reduction": 0.5560607965532096,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.6923076923076923,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.6923076923076923,
+          "Info_Density_Gain": 2.2525606935271663,
+          "Latency_ms_per_q": 299.1
+        }
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4426181864079836,
+          "Compression_Reduction": 0.5573818135920163,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 2.2592835782808285,
+          "Latency_ms_per_q": 467.3
+        }
+      },
+      {
+        "name": "Provence-ICLR25(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4416252993790942,
+          "Compression_Reduction": 0.5583747006209058,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 0.23076923076923078,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 0.23076923076923078,
+          "Info_Density_Gain": 2.264363027675172,
+          "Latency_ms_per_q": 59.4
+        }
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4424418502004511,
+          "Compression_Reduction": 0.5575581497995489,
+          "Evidence_Retention": 1.0,
+          "SCR_Parent_Closure": 1.0,
+          "ESR_Proviso_Survival": 1.0,
+          "Constraint_Survival": 1.0,
+          "Scope_Safe_Rate": 1.0,
+          "Info_Density_Gain": 2.26018402089889,
+          "Latency_ms_per_q": 74.7
+        }
+      }
+    ],
+    "stage_b_legalbench_r045_v22": [
+      {
+        "name": "NoCompression",
+        "metrics": {
+          "Kept_Ratio": 1.0,
+          "Compression_Reduction": 0.0,
+          "Evidence_Retention": 0.5324561403508772,
+          "SCR_Parent_Closure": 0.2894736842105263,
+          "ESR_Proviso_Survival": 0.6363636363636364,
+          "Constraint_Survival": 0.6296296296296297,
+          "Scope_Safe_Rate": 0.05263157894736842,
+          "Info_Density_Gain": 0.5324561403508772,
+          "Latency_ms_per_q": 0.0
+        }
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.43614392859834544,
+          "Compression_Reduction": 0.5638560714016545,
+          "Evidence_Retention": 0.25614035087719295,
+          "SCR_Parent_Closure": 0.5,
+          "ESR_Proviso_Survival": 0.36363636363636365,
+          "Constraint_Survival": 0.1111111111111111,
+          "Scope_Safe_Rate": 0.0,
+          "Info_Density_Gain": 0.5872839998033728,
+          "Latency_ms_per_q": 182.3
+        }
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.4468693367248171,
+          "Compression_Reduction": 0.5531306632751829,
+          "Evidence_Retention": 0.17763157894736842,
+          "SCR_Parent_Closure": 0.07894736842105263,
+          "ESR_Proviso_Survival": 0.18181818181818182,
+          "Constraint_Survival": 0.18518518518518517,
+          "Scope_Safe_Rate": 0.0,
+          "Info_Density_Gain": 0.3975022771740417,
+          "Latency_ms_per_q": 440.5
+        }
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.44632372819880217,
+          "Compression_Reduction": 0.5536762718011978,
+          "Evidence_Retention": 0.1469298245614035,
+          "SCR_Parent_Closure": 0.39473684210526316,
+          "ESR_Proviso_Survival": 0.2727272727272727,
+          "Constraint_Survival": 0.2222222222222222,
+          "Scope_Safe_Rate": 0.0,
+          "Info_Density_Gain": 0.3292001192819347,
+          "Latency_ms_per_q": 722.3
+        }
+      },
+      {
+        "name": "Provence-ICLR25(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.44599692933025104,
+          "Compression_Reduction": 0.554003070669749,
+          "Evidence_Retention": 0.4842105263157894,
+          "SCR_Parent_Closure": 0.42105263157894735,
+          "ESR_Proviso_Survival": 0.36363636363636365,
+          "Constraint_Survival": 0.5740740740740741,
+          "Scope_Safe_Rate": 0.10526315789473684,
+          "Info_Density_Gain": 1.085681300637929,
+          "Latency_ms_per_q": 112.4
+        }
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.45)",
+        "metrics": {
+          "Kept_Ratio": 0.44610190180981557,
+          "Compression_Reduction": 0.5538980981901844,
+          "Evidence_Retention": 0.4973684210526315,
+          "SCR_Parent_Closure": 0.42105263157894735,
+          "ESR_Proviso_Survival": 0.45454545454545453,
+          "Constraint_Survival": 0.6296296296296297,
+          "Scope_Safe_Rate": 0.10526315789473684,
+          "Info_Density_Gain": 1.1149210954600954,
+          "Latency_ms_per_q": 110.3
+        }
+      }
+    ],
+    "stage_c_contractnli_48_phase1": [
+      {
+        "name": "NoCompression",
+        "Kept_Ratio": 1.0,
+        "NLI_Accuracy": 0.5833333333333334,
+        "Polarity_Flip_Rate": 0.0,
+        "Flip_Count": 0,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 0.0,
+        "Judge_Latency_ms": 142.4,
+        "Judge_Speedup": 1.0
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.3990844640531208,
+        "NLI_Accuracy": 0.5208333333333334,
+        "Polarity_Flip_Rate": 0.21428571428571427,
+        "Flip_Count": 6,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 42.7,
+        "Judge_Latency_ms": 88.4,
+        "Judge_Speedup": 1.61
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.43051126824051417,
+        "NLI_Accuracy": 0.625,
+        "Polarity_Flip_Rate": 0.14285714285714285,
+        "Flip_Count": 4,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 208.3,
+        "Judge_Latency_ms": 85.5,
+        "Judge_Speedup": 1.67
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.423727762338784,
+        "NLI_Accuracy": 0.6458333333333334,
+        "Polarity_Flip_Rate": 0.10714285714285714,
+        "Flip_Count": 3,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 359.5,
+        "Judge_Latency_ms": 84.5,
+        "Judge_Speedup": 1.69
+      },
+      {
+        "name": "Provence-ICLR25(r=0.45)",
+        "Kept_Ratio": 0.4205691374006353,
+        "NLI_Accuracy": 0.6458333333333334,
+        "Polarity_Flip_Rate": 0.07142857142857142,
+        "Flip_Count": 2,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 52.1,
+        "Judge_Latency_ms": 84.0,
+        "Judge_Speedup": 1.7
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.45)",
+        "Kept_Ratio": 0.4153707163352842,
+        "NLI_Accuracy": 0.6041666666666666,
+        "Polarity_Flip_Rate": 0.17857142857142858,
+        "Flip_Count": 5,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 64.3,
+        "Judge_Latency_ms": 86.8,
+        "Judge_Speedup": 1.64
+      }
+    ],
+    "stage_c_contractnli_48_v22": [
+      {
+        "name": "NoCompression",
+        "Kept_Ratio": 1.0,
+        "NLI_Accuracy": 0.5833333333333334,
+        "Polarity_Flip_Rate": 0.0,
+        "Flip_Count": 0,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 0.0,
+        "Judge_Latency_ms": 138.2,
+        "Judge_Speedup": 1.0
+      },
+      {
+        "name": "AbsEntropy-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.3990844640531208,
+        "NLI_Accuracy": 0.5208333333333334,
+        "Polarity_Flip_Rate": 0.21428571428571427,
+        "Flip_Count": 6,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 54.7,
+        "Judge_Latency_ms": 92.2,
+        "Judge_Speedup": 1.5
+      },
+      {
+        "name": "IsolatedMI-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.43051126824051417,
+        "NLI_Accuracy": 0.625,
+        "Polarity_Flip_Rate": 0.14285714285714285,
+        "Flip_Count": 4,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 296.7,
+        "Judge_Latency_ms": 92.1,
+        "Judge_Speedup": 1.5
+      },
+      {
+        "name": "ScopeRF-MIC-Qwen0.5B(r=0.45)",
+        "Kept_Ratio": 0.4267072691016651,
+        "NLI_Accuracy": 0.5833333333333334,
+        "Polarity_Flip_Rate": 0.17857142857142858,
+        "Flip_Count": 5,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 476.0,
+        "Judge_Latency_ms": 94.0,
+        "Judge_Speedup": 1.47
+      },
+      {
+        "name": "Provence-ICLR25(r=0.45)",
+        "Kept_Ratio": 0.4205691374006353,
+        "NLI_Accuracy": 0.6458333333333334,
+        "Polarity_Flip_Rate": 0.07142857142857142,
+        "Flip_Count": 2,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 64.8,
+        "Judge_Latency_ms": 92.6,
+        "Judge_Speedup": 1.49
+      },
+      {
+        "name": "Provence+ScopeRF(r=0.45)",
+        "Kept_Ratio": 0.41792487265837924,
+        "NLI_Accuracy": 0.625,
+        "Polarity_Flip_Rate": 0.10714285714285714,
+        "Flip_Count": 3,
+        "Base_Correct_Total": 28,
+        "Comp_Latency_ms": 62.5,
+        "Judge_Latency_ms": 93.1,
+        "Judge_Speedup": 1.48
+      }
+    ]
+  },
+  "offline_stress_n1000_v22": {
+    "suite_a_high_distractor": null,
+    "suite_b_headerless_prose": null,
+    "suite_c_cross_chunk_1hop": null,
+    "suite_d_wiki_non_degradation": null
+  }
+}

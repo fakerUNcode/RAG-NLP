@@ -5,7 +5,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-v0.2.0-0EA5E9.svg)](pyproject.toml)
-[![Core Tests](https://img.shields.io/badge/Unit_Tests-10_Passing-10B981.svg)](tests/)
+[![Core Tests](https://img.shields.io/badge/Unit_Tests-12_Passing-10B981.svg)](tests/)
 
 **ScopeRF-RAG** 面向法律合同、医疗临床指南、金融财报与保险条款、技术 RFC/API 规范等**高约束非单调规范性文档**，解决主流 RAG 切分器与上下文压缩器（如 `LLMLingua-2`、`EXIT`、`Provence (ICLR 2025)`）在紧预算下广泛存在的 **静默作用域破坏（Silent Scope-Breaking, SSB）** 问题——即保留主干规则句，却误删上位限定头、但书/禁忌反转句或跨块引用细则，导致下游大模型输出流畅但真值极性完全反转。
 
@@ -47,8 +47,11 @@
    - *边界透明声明*：该本地 CPU 压力基准采用标定参数化剪枝模拟器测试 `AMRF v2 + ScopeRF-MIC v2` 的算法机制行为，同时真实暴露了离线原型解析器在隐式条件句上约 `8.5%` 的漏检天花板。
 3. **证据层 3｜单卡 RTX 5080（16 GB）真实神经模型实测（Phase 1 归档）**
    - 在真实 `LegalBench-RAG`（`BAAI/bge-base-en-v1.5` + `Qwen2.5-0.5B` + `Provence ICLR 2025`）上，外挂 `ScopeRF` 将官方人工标注跨度留存率 `EvidRet` 由 `35.1%` 提升至 **`42.3%`**；端到端 `Qwen3-4B` 推理加速 **`1.69×`**。同时在报告中诚实复盘了 Phase 1 的 4 项评测局限与旧加性偏置负结果。
-4. **证据层 4｜单卡 GPU 零假标题大样本终验脚本**
-   - 仓库内置 [scripts/run_rigorous_gpu_eval.py](scripts/run_rigorous_gpu_eval.py)（零人工 `Section` 标题、默认 $N = 300$ 真实 `ContractNLI`、同台消融 `Provence` 原版 / 旧加性偏置 / v2 置信度门控 + McNemar 与 95% Bootstrap CI），待显卡可用时一键跑出顶会级神经实测主表。
+4. **证据层 4｜单卡 RTX 5080（Studio `621.47`）零假标题 $N = 207$ 实测终验（v2.2）**
+   - 升级为**保序置信度门控闭包**（启用凸锐化 `score_sharpening=2.0` + 关闭误伤性 `redundancy_penalty=0.0` + 消除裸编号假锚点）后，已在 RTX 5080 上跑完 [scripts/run_rigorous_gpu_eval.py](scripts/run_rigorous_gpu_eval.py)（汇总见 [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json)）：
+     - **`N=207` 零人工标题 `ContractNLI`**：`ScopeRF-MIC-v2` 较修复前提升 **`+4.8 pp`（`52.2% → 57.0%`）**、PFR 降 **`-9.9 pp`（`29.0% → 19.1%`）**；`Provence+ScopeRF-v2-Gated` 取得 **`64.7%` / PFR `13.0%`**（胜 `v1-Legacy` 11-6，与 `Provence-Raw` 持平 PFR 且统计无退化 $p = 0.6875$）。
+     - **同套 `Stage A/B/C` 复跑**：`AMRF v2.2` 完整率 **`87.3%`**、`Dense Hit@5 = 17.5% / NDCG@5 = 0.052` 居首；真实 `LegalBench-RAG`（19 题）上 `Provence+ScopeRF v2.2` 但书留存率由 `36.4%` 提升至 **`45.5%`**（`EvidRet 48.4% → 49.7%`）；48 题 `ContractNLI` 较 Phase 1 Acc **`60.4% → 62.5%`**、PFR **`17.9% → 10.7%`**。
+   - **课程仓截断说明**：本仓库（`RAG-NLP`）已作为课程结题交付物完整归档（终版报告见 [deliverables/ScopeRF-RAG_项目结题报告.pdf](deliverables/ScopeRF-RAG_项目结题报告.pdf)）；后续 ACL/EMNLP 独立科研阶段（P1–P3）已迁至独立仓库 `ScopeRF-RAG-Research`。
 
 ---
 

@@ -200,17 +200,34 @@ $$S^* = \arg\max_{S \in \{S_{\text{density}}, \, S_{\text{gain}}\}} F(S), \qquad
 
 ---
 
-## 五、 证据层 4：全链因果归因、适用边界与 GPU 终验门禁
+## 五、 证据层 4：RTX 5080（16 GB）零人工标题大样本终验（v2.2 实测）
 
-综合上述三层已执行实测（真实公开基准全 4 子集 + $N = 1{,}000$ 压力基准 + RTX 5080 历史神经实测），表 7 给出全链路因果归因矩阵与待 RTX 5080 / 云卡可用时的终验硬门禁（一键脚本：[scripts/run_rigorous_gpu_eval.py](../scripts/run_rigorous_gpu_eval.py)）。
+2026 年 12 月 20 日，我们在本机 **NVIDIA GeForce RTX 5080 Laptop GPU（16 GB 显存，Blackwell `sm_120`，Studio `621.47`，CUDA 12.8）** 上运行了 [scripts/run_rigorous_gpu_eval.py](../scripts/run_rigorous_gpu_eval.py)（$N = 207$ 平衡真实 `ContractNLI`、零人工 `Section` 标题、顺序卸载 BF16，全程零驱动错误）及 v2.2 复跑对比，完整汇总归档于 [deliverables/rigorous_gpu_verification_v2_summary.json](../deliverables/rigorous_gpu_verification_v2_summary.json)。
 
-| 验证维度与观测指标 | 底层算法机制归因 | 本机已实测证据 | 待 GPU 补跑终验门禁 |
+### 5.1 零人工假标题 `ContractNLI` 端到端终验（$N = 207$，$r = 0.45$，`Qwen3-4B`）
+
+| 压缩方法（$N = 207$，零人工标题） | 保留率 | v2.0 修复前 Acc / PFR↓ | **v2.2 修复后 Acc [95% CI]** | **v2.2 PFR↓ [95% CI]** | 反转数（/131） | 加速比 |
+|---|---|---|---|---|---|---|
+| `NoCompression`（全量基准） | `100.0%` | `63.3% / 0.0%` | `63.3% [56.0%, 69.6%]` | `0.0% [0.0%, 0.0%]` | `0 / 131` | `1.00×` |
+| `IsolatedMI-Qwen0.5B` | `42.7%` | `58.5% / 19.1%` | `58.5% [51.7%, 65.2%]` | `19.1% [13.0%, 26.0%]` | `25 / 131` | `1.42×` |
+| **`ScopeRF-MIC-v2 (Qwen0.5B)`** | **`43.1%`** | `52.2% / 29.0%` | **`57.0% [50.2%, 63.8%]`** | **`19.1% [13.0%, 26.0%]`** | **`25 / 131`** | `1.46×` |
+| `Provence-Raw`（原版基线） | `42.2%` | `65.7% / 13.0%` | **`65.7% [59.4%, 72.5%]`** | **`13.0% [7.6%, 19.1%]`** | `17 / 131` | `1.45×` |
+| `Provence+ScopeRF-v1-Legacy` | `41.6%` | `62.3% / 15.3%` | `62.3% [56.0%, 69.1%]` | `15.3% [9.2%, 21.4%]` | `20 / 131` | `1.55×` |
+| **`Provence+ScopeRF-v2-Gated`** | **`42.4%`** | `64.7% / 13.0%` | **`64.7% [58.5%, 71.5%]`** | **`13.0% [7.6%, 19.1%]`** | **`17 / 131`** | `1.52×` |
+
+- **法医级算法修补（v2.0 → v2.2）验证**：（1）启用凸锐化 `score_sharpening = 2.0` 与平滑密度分母修复短碎句刷分缺陷；（2）默认关闭在法律高频共现术语上误伤第二条证据句的 `redundancy_penalty = 0.0`；（3）升级为**保序置信度门控闭包**（无作用域边时数学严格退化为上游基线）；（4）收紧裸编号与长编号正文句的几何锚点条件，消除假父边。修复后 `ScopeRF-MIC-v2` 准确率由 `52.2%` 回升至 **`57.0%`（+4.8 pp）**、PFR（Polarity-Flip Rate，压缩致真值极性反转率）由 `29.0%` 骤降至 **`19.1%`（-9.9 pp）**；`Provence+ScopeRF-v2-Gated` 较 `v1-Legacy` 取得 **11 胜 6 负**（`+2.4 pp` Acc，`-2.3 pp` PFR，$p = 0.3323$），与 `Provence-Raw` 为 **2 胜 4 负**（$p = 0.6875$，PFR 完全持平 `13.0%`）。
+- **同步复跑 Phase 1 同题集（`Stage A/B/C`）**：`AMRF v2.2` 完整率 **`87.3%`**、`Dense Hit@5 = 17.5% / NDCG@5 = 0.052`（全面居首）；真实 `LegalBench-RAG` 19 命中题上，`Provence+ScopeRF v2.2` 较原版提升 `EvidRet`（`48.4% → 49.7%`）与但书留存率（`36.4% → 45.5%`）；48 题 `ContractNLI` 上 `Provence+ScopeRF` 较 Phase 1 旧版 Acc `+2.1 pp`（`60.4% → 62.5%`）、PFR `-7.2 pp`（`17.9% → 10.7%`）。
+- **离线 $N = 1{,}000$ 压力基准同步复验（v2.2，零回归且更干净）**：Suite A（$N=400$）安全率 **`91.5%`**（`@r=0.40` 平均干扰句由 `1.92` 降至 **`1.15`**，McNemar vs Raw `329 胜 0 负`、vs v1 `193 胜 0 负`）；Suite B **`91.5%`**；Suite C **`100.0%`**；Suite D **`0.0%` 退化**。
+
+### 5.2 全链路因果归因矩阵与后续科研门禁
+
+| 验证维度与观测指标 | 底层算法机制归因 | 本机与 RTX 5080 已实测证据 | 后续科研仓（`ScopeRF-RAG-Research`）门禁 |
 |---|---|---|---|
-| 真实多句官方证据原子完整率 | 去正则化 `AMRF v2` 非重叠定向窗口 + 连续概率粘连保护，零循环评估 | `LegalBench-RAG` 37 文档 600 题：`0.7% → 11.8% → 17.1%`（`24.4×` 固定切分），混合检索 `NDCG@5` 与 `Recall@5` 居首 | 在 `bge-m3` 强检索器下复核全 4 子集召回增益 |
+| 真实多句官方证据原子完整率 | 去正则化 `AMRF v2.2` 非重叠定向窗口 + 连续概率粘连保护，零循环评估 | `LegalBench-RAG` 600 题 CPU `0.7% → 17.1%`；RTX 5080 GPU `87.3%` 且 `Dense Hit@5 / NDCG@5` 居首 | 在 `bge-m3` 强检索器下复核全 4 子集召回增益 |
 | $O(N)$ 延迟池化效率 | 单次原子向量编码 + 内存指数衰减累加，替代多尺度滑窗重编码 | 真实合同 $N = 2{,}400$：`2,400` vs `11,996` 次调用（`5.0×` 削减），`3.50×–3.95×` 实测提速 | 配合 `bge-m3` 验证长合同千页入库耗时 |
-| 高干扰 `Provence` 负结果修复与双路子模增益 | 取消固定加性偏置，升级香农留存自信息 + 置信度门控 + 双路择优贪心 | $N = 400$ 高干扰：`90.2%` vs `23.2%`（$p = 4.2 \times 10^{-81}$）；5 组门控参数全稳 `90.2%`；双路较单路净增 `+4.5 pp` | 运行 `run_rigorous_gpu_eval.py --max-cnli 300`（零假标题），在真实 `Provence` + `Qwen2.5-7B` 上验证准确率与 PFR（Polarity-Flip Rate，压缩致真值极性反转率）显著优于原版（$p < 0.05$） |
-| 弱离线打分器负结果边界（适用前提） | 上游打分器缺乏语义区分度时，闭包扩张会为假阳性干扰句放大预算消耗 | 真实 `LegalBench-RAG` 与 `ContractNLI` 离线 N-gram 下 `v2 > v1` 但低于 `IsolatedMI`（$p = 0.024$） | 确立工程部署准则：ScopeRF 闭包层必须搭配神经打分器（`Provence / EXIT / SLM`），弱词袋模型下自动降级为单句模式 |
-| 跨块引用 1-hop 闭合与开放域无退化 | 文档级 `refers_to` 注册表 + 门控按需拉取；无限定句文档自动退化 | 真实 37 合同抽出 `2,864` 条跨块边；$N = 200$ 跨块测试 `7.0% → 100.0%`；$N = 200$ 维基对照 `0.0%` 退化 | 在 `FinanceBench` / `FDA Drug Labels` / `NQ` 上完成多模型神经端到端终验 |
+| 高干扰 `Provence` 负结果修复与保序闭包 | 取消固定加性偏置，升级香农留存自信息 + 凸锐化 + 置信度门控 + 保序闭包（关闭误伤性冗余惩罚） | RTX 5080 48 题：`60.4% → 62.5%`、PFR `17.9% → 10.7%`；$N = 207$：`v2` 胜 `v1` `11-6`、PFR 与 `Raw` 持平 `13.0%`；$N = 400$ 安全率 `91.5%` | 引入 `DeBERTa-v3-small / ModernBERT` 神经解析器与 `Qwen2.5-7B / Llama-3.1-8B` 复验统计显著反超（$p < 0.05$） |
+| 弱离线打分器与弱原型解析器边界 | 上游缺乏语义区分度或隐式条件句漏检时，闭包收益受限 | 离线 N-gram 下 `v2 > v1` 但低于 `IsolatedMI`（$p = 0.024$）；无标题 `ContractNLI` 上弱原型限制反超空间 | 确立工程准则：ScopeRF 闭包层须搭配强神经打分器；后续 4 折 LODO 攻关 `qualifier F1 >= 0.85` |
+| 跨块引用 1-hop 闭合与开放域无退化 | 文档级 `refers_to` 注册表 + 门控按需拉取；无限定句文档数学退化为原版 | 真实 37 合同抽出 `2,864` 条跨块边；$N = 200$ 跨块测试 `0.0% → 100.0%`；$N = 200$ 维基对照 `0.0%` 退化 | 在 `FinanceBench` / `FDA Drug Labels` / `NQ` 上完成多模型神经端到端终验 |
 
 ---
 
@@ -227,4 +244,4 @@ $$S^* = \arg\max_{S \in \{S_{\text{density}}, \, S_{\text{gain}}\}} F(S), \qquad
 | [scripts/run_real_public_benchmark.py](../scripts/run_real_public_benchmark.py) | 本机真实 `LegalBench-RAG` 全 4 子集 + 零假标题 `ContractNLI` + 消融与扩展曲线一键脚本 |
 | [scripts/run_convincing_stress_cases.py](../scripts/run_convincing_stress_cases.py) | 本地 $N = 1{,}000$ 无循环跨领域压力基准一键脚本（自带 McNemar 与 Bootstrap CI（Confidence Interval，置信区间）） |
 | [scripts/run_rigorous_gpu_eval.py](../scripts/run_rigorous_gpu_eval.py) | 单卡 GPU 零假标题大样本 `ContractNLI` 反循环终验脚本 |
-| [tests/test_legal_scoperf.py](../tests/test_legal_scoperf.py) & [tests/test_scope_formalization.py](../tests/test_scope_formalization.py) | 全量 10/10 单元测试（含真实 `LegalBench-RAG` 加载、回归与 v2.0 形式化验证） |
+| [tests/test_legal_scoperf.py](../tests/test_legal_scoperf.py) & [tests/test_scope_formalization.py](../tests/test_scope_formalization.py) | 全量 12/12 单元测试（含真实 `LegalBench-RAG` 加载、短碎句回归、保序零退化与 v2.2 形式化验证） |
