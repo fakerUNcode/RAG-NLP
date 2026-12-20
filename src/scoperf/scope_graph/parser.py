@@ -443,6 +443,11 @@ class PrototypeScopeGraphParser(ScopeGraphParser):
             logits[0] -= 0.65
             logits[1] -= 0.55
 
+        # Bare numeric/punctuation stubs (e.g., '4.', '4.1.') carry no semantic heading content
+        if not re.search(r"[A-Za-z\u4e00-\u9fff]{2,}", s):
+            logits[0] -= 0.80
+            logits[1] -= 0.80
+
         return logits
 
     def predict_units(

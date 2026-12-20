@@ -231,9 +231,22 @@ class StructuralGeometry:
     cross_ref_keys: tuple[str, ...]
 
 
+_EXPLICIT_LOCAL_KEYWORD_RE = re.compile(
+    r"^(?:Section|Clause|Note|Table|Appendix|Figure|Rule|Schedule|Exhibit|第|附注|附录|表|图|##)",
+    re.IGNORECASE,
+)
+_BARE_NUMBER_PREFIX_RE = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
+_OPERATIVE_MODAL_RE = re.compile(
+    r"\b(?:shall|must|may|agrees?|covenants?|warrants?|undertakes?|represents?|"
+    r"prohibited|forbidden|unless|except|provided|notwithstanding)\b",
+    re.IGNORECASE,
+)
+
+
 def extract_structural_geometry(text: str) -> StructuralGeometry:
     """Computes purely format/layout-based features without domain-specific lexical rules."""
     s = text.strip()
+    alpha_count = len(re.findall(r"[A-Za-z\u4e00-\u9fff]", s))
     letters = [ch for ch in s if ch.isalpha()]
     upper_ratio = (sum(1 for ch in letters if ch.isupper()) / len(letters)) if letters else 0.0
     is_all_caps = (
@@ -244,7 +257,24 @@ def extract_structural_geometry(text: str) -> StructuralGeometry:
     )
     is_md = bool(_MD_HEADING_RE.match(s))
     is_major = bool(_MAJOR_OUTLINE_RE.match(s)) or is_all_caps or s.startswith("# ")
-    is_local = (not is_major) and (bool(_LOCAL_OUTLINE_RE.match(s)) or s.startswith("##"))
+
+    raw_local = (not is_major) and (bool(_LOCAL_OUTLINE_RE.match(s)) or s.startswith("##"))
+    is_local = False
+    if raw_local and alpha_count >= 2:
+        if _EXPLICIT_LOCAL_KEYWORD_RE.match(s):
+            is_local = True
+        else:
+            m_num = _BARE_NUMBER_PREFIX_RE.match(s)
+            if m_num:
+                after = s[m_num.end() :].lstrip()
+                starts_lower = bool(after) and ("a" <= after[0] <= "z")
+                ends_clause_punct = s.endswith((";", ",", "；", "，"))
+                has_modal = bool(_OPERATIVE_MODAL_RE.search(s))
+                if len(s) <= 85 and not starts_lower and not ends_clause_punct and not has_modal:
+                    is_local = True
+            else:
+                is_local = True
+
     is_short_title = (
         4 <= len(s) <= 68
         and (is_major or is_local or s.endswith((":", "：")))

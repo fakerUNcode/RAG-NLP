@@ -343,6 +343,129 @@ class TestScopeFormalization(unittest.TestCase):
         self.assertEqual(len(examples), 3)
         self.assertEqual(examples[2].canonical_role, "qualifier")
 
+    def test_sharpened_submodular_prevents_short_fragment_packing_regression(self) -> None:
+        from scoperf.backends.base import ConditionalEntropyScorer
+
+        class _FragmentBiasPruner(SentencePrunerScorer):
+            def score_sentences(self, query: str, sentences):
+                out = []
+                for s in sentences:
+                    low = s.lower()
+                    if "obligated to retain all audit logs" in low:
+                        out.append(0.82)
+                    elif "provided, however, logs related to disputed" in low:
+                        out.append(0.14)
+                    elif "section 3. record retention" in low:
+                        out.append(0.12)
+                    else:
+                        out.append(0.22)
+                return out
+
+        class _FragmentBiasMIScorer(ConditionalEntropyScorer):
+            def entropy_bits(self, text: str) -> float:
+                return 2.0
+
+            def conditional_entropy_bits(self, target: str, condition: str) -> float:
+                low = condition.lower()
+                if "obligated to retain all audit logs" in low:
+                    return 0.90  # MI = 1.10 bits
+                if "provided, however, logs related to disputed" in low:
+                    return 1.85  # MI = 0.15 bits
+                return 1.80  # short boilerplate fragment MI = 0.20 bits
+
+        short_fragments = [
+            f"Note {i}. See Schedule {i}." for i in range(1, 13)
+        ]
+        long_clause = (
+            "Each party is obligated to retain all audit logs, access records, encryption key rotation "
+            "attestations, incident response notes, and third-party vendor security compliance reports "
+            "in immutable storage for a continuous period of five (5) years following the termination or "
+            "expiration of this Agreement, and shall make such records reasonably available for inspection "
+            "by authorized regulatory auditors upon fifteen (15) business days advance written notice."
+        )
+        proviso = (
+            "Provided, however, logs related to disputed invoices or active litigation holds shall not "
+            "be purged until final non-appealable resolution."
+        )
+        lines = short_fragments[:6] + [
+            "Section 3. Record Retention",
+            long_clause,
+            proviso,
+        ] + short_fragments[6:]
+
+        embedder = LocalTfidfSvdEmbedder(max_dim=64).fit(lines)
+        chunks = AMRFChunker(embedder=embedder).chunk("frag_regression", lines)
+        query = "How long must audit logs be retained and when is purging prohibited?"
+
+        # 1. External pruner mode
+        pruner_out = ScopeRFMICompressor(
+            external_pruner=_FragmentBiasPruner(),
+            budget_ratio=0.72,
+            enable_confidence_gate=True,
+            enforce_anchor_closure=True,
+            enforce_proviso_closure=True,
+        ).compress(query, chunks)
+        self.assertIn("obligated to retain all audit logs", pruner_out)
+        self.assertIn("Provided, however, logs related to disputed", pruner_out)
+        self.assertIn("Section 3. Record Retention", pruner_out)
+
+        # 2. Standalone MI scorer mode
+        mi_out = ScopeRFMICompressor(
+            scorer=_FragmentBiasMIScorer(),
+            budget_ratio=0.72,
+            enable_confidence_gate=True,
+            enforce_anchor_closure=True,
+            enforce_proviso_closure=True,
+        ).compress(query, chunks)
+        self.assertIn("obligated to retain all audit logs", mi_out)
+        self.assertIn("Provided, however, logs related to disputed", mi_out)
+        self.assertIn("Section 3. Record Retention", mi_out)
+
+    def test_numbered_body_clauses_not_misclassified_and_ranking_preserved(self) -> None:
+        parser = PrototypeScopeGraphParser()
+        sample_lines = [
+            "4.",
+            "4.1.2. that is independently obtained by the Receiving Party without breach by it of any obligation.",
+            "8.2 is or become publicly known, otherwise than as a consequence of a breach of this agreement.",
+            "5.1.2. use Confidential Information only for the Project;",
+            "5.2 Compu Com's Non-Disclosure Obligations.",
+            "Section 4.1 General Provisions.",
+        ]
+        preds = parser.predict_units(sample_lines)
+        for i in (0, 1, 2, 3):
+            self.assertNotIn(
+                preds[i].canonical_role,
+                ("scope_anchor_major", "scope_anchor_local"),
+                f"Line {i} misclassified as anchor: {sample_lines[i]} -> {preds[i].canonical_role}",
+            )
+        self.assertEqual(preds[4].canonical_role, "scope_anchor_local")
+        self.assertEqual(preds[5].canonical_role, "scope_anchor_local")
+
+        # Non-degradation theorem: on headerless plain prose with no scope edges,
+        # ranking-preserving ScopeRFMICompressor must match ExternalPrunerBaseline identically.
+        plain_lines = [
+            "Alpha clause covers routine billing invoices issued on the first Monday of each month.",
+            "Beta clause states the vendor delivers weekly telemetry reports via encrypted email.",
+            "Gamma clause notes standard office hours run from nine until five local time.",
+            "Delta clause specifies all training manuals are archived in the shared intranet drive.",
+            "Epsilon clause confirms project status calls occur every alternate Thursday afternoon.",
+        ]
+        embedder = LocalTfidfSvdEmbedder(max_dim=32).fit(plain_lines)
+        chunks = AMRFChunker(embedder=embedder).chunk("plain_non_deg", plain_lines)
+
+        class _StaticPruner(SentencePrunerScorer):
+            def score_sentences(self, query: str, sentences):
+                vals = {"alpha": 0.91, "beta": 0.72, "gamma": 0.48, "delta": 0.25, "epsilon": 0.11}
+                return [
+                    next((v for k, v in vals.items() if k in s.lower()), 0.10)
+                    for s in sentences
+                ]
+
+        pruner = _StaticPruner()
+        raw_out = ExternalPrunerBaseline(pruner=pruner, budget_ratio=0.45).compress("billing telemetry", chunks)
+        srf_out = ScopeRFMICompressor(external_pruner=pruner, budget_ratio=0.45).compress("billing telemetry", chunks)
+        self.assertEqual(srf_out, raw_out)
+
 
 if __name__ == "__main__":
     unittest.main()
