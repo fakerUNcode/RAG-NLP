@@ -6,6 +6,8 @@
 | 完成日期 | 2026 年 12 月 |
 | 实验平台 | NVIDIA GeForce RTX 5080 Laptop GPU（16 GB 显存），WSL Ubuntu 24.04，PyTorch 2.8.0 + CUDA 12.8 |
 | 涉及数据集 | LegalBench-RAG（CUAD、ContractNLI）、ContractNLI 极性测试集、自建中英文双语法律合规沙盒 |
+| GitHub 开源仓库 | [https://github.com/fakerUNcode/RAG-NLP](https://github.com/fakerUNcode/RAG-NLP) |
+| 百度网盘打包归档 | [https://pan.baidu.com/s/52NqKxAqIjhXprzvyvaPqbA](https://pan.baidu.com/s/52NqKxAqIjhXprzvyvaPqbA)（永久有效，无需密码） |
 
 ---
 
