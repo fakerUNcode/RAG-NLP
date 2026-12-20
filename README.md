@@ -4,131 +4,226 @@
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v0.2.0-0EA5E9.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/Version-v2.2_Course_Final-0EA5E9.svg)](pyproject.toml)
 [![Core Tests](https://img.shields.io/badge/Unit_Tests-12_Passing-10B981.svg)](tests/)
 
-**ScopeRF-RAG** 面向法律合同、医疗临床指南、金融财报与保险条款、技术 RFC/API 规范等**高约束非单调规范性文档**，解决主流 RAG 切分器与上下文压缩器（如 `LLMLingua-2`、`EXIT`、`Provence (ICLR 2025)`）在紧预算下广泛存在的 **静默作用域破坏（Silent Scope-Breaking, SSB）** 问题——即保留主干规则句，却误删上位限定头、但书/禁忌反转句或跨块引用细则，导致下游大模型输出流畅但真值极性完全反转。
+**ScopeRF-RAG** 面向法律合同、医疗临床指南、金融保险条款与技术 API 规范等**高约束非单调规范性文档**，用于解决主流 RAG 切分器与上下文压缩器（如 `LLMLingua-2`、`EXIT`、`Provence (ICLR 2025)`）在紧预算下广泛存在的 **静默作用域破坏（Silent Scope-Breaking, SSB）** 问题——即保留主干规则句，却误删上位限定头、但书/例外反转句或跨块引用细则，导致大模型输出流畅但结论极性完全反转。
+
+> **仓库归档说明**：本仓库（`RAG-NLP`）为课程项目结题终版（v2.2），包含完整代码、实测数据、交互演示与结题报告交付物；后续面向顶会（ACL/EMNLP）的独立科研阶段（P1–P3）已迁至独立仓库 `ScopeRF-RAG-Research`。
 
 ---
 
-## 核心架构（v2.0 形式化升级）
+## 核心架构（v2.2 保序置信度门控闭包）
 
 ```text
 原始规范文档 D = (u_1, ..., u_N)
    │
-   ▼  [阶段一 · 入库构图] AMRFChunker + 可插拔 ScopeGraphParser (Prototype / DeBERTa-v3-small / ModernBERT)
+   ▼  [阶段一 · 入库构图] AMRFChunker + ScopeGraphParser (Prototype / DeBERTa-v3 / ModernBERT)
       1) O(N) 单次编码延迟池化 + 非重叠双尺度定向感受野散度 (r=1, r=3)
-      2) 连续概率边界能量 E(i) 与抗极值 MAD 自适应阈值（彻底移除领域硬编码正则）
-      3) 生成文档级 ConditionalScopeGraph：块内 parent_of / qualifies + 跨块 refers_to 引用边
+      2) 连续概率边界能量 E(i) + 抗极值 MAD 自适应阈值（无领域硬编码正则）
+      3) 构建文档级 ConditionalScopeGraph：块内 parent_of / qualifies + 跨块 refers_to 引用边
    │
    ▼  [检索期] HybridRRFRetriever（稠密向量 + BM25 + RRF k=60 + 父头增强索引）
    │
-   ▼  [阶段二 · 推理压缩] ScopeRFMICompressor（独立 SLM MI 模式 或 零训练外挂 Provence / EXIT）
-      1) 统一信息论比特尺度：SLM 条件互信息 I_RF(Q; u) / 外部概率剪枝器香农留存自信息 -log2(1 - p)
-      2) 自适应相关性置信度门控 tau_rel（根治强干扰下加性偏置噪声劫持）
-      3) 双路闭包束预算子模贪心 argmax(F(S_density), F(S_gain)) + 1-hop 跨块引用闭合
+   ▼  [阶段二 · 推理压缩] ScopeRFMICompressor（独立 SLM MI 或零训练外挂 Provence / EXIT）
+      1) 统一信息论比特尺度：SLM 条件互信息 / 外部剪枝器香农留存自信息 -log2(1 - p)
+      2) 保序置信度门控闭包（凸锐化 score_sharpening=2.0 + 平滑密度代价 + 禁用误伤冗余惩罚）
+      3) 双路闭包束预算子模贪心 + 1-hop 跨块引用闭合
    │
    ▼  作用域完整的高密度 <context> -> 下游 LLM 忠实推理
 ```
 
 ---
 
-## 实验验证总览（严格区分四层证据边界）
+## 一、环境安装
 
-我们坚持**反循环论证与透明评测原则**，完整数据、统计检验与失败边界详见 [实验与验证深度报告](docs/ScopeRF-RAG_实验与验证深度报告.md)：
+### 1. 基础 CPU 离线环境（推荐，仅依赖 `numpy`，10 秒完成）
 
-1. **证据层 1｜真实公开基准全 4 子集反循环实测（Apple M1 Pro 本机实跑，`scripts/run_real_public_benchmark.py`）**
-   - **`LegalBench-RAG` 全 4 子集（`CUAD / ContractNLI / MAUD / PrivacyQA`，37 份真实文档、18,420 单元、600 题，纯官方人工字符跨度、零正则伪金标）**：`AMRF v2 (LP)` 将多句官方证据原子完整率由 `FixedChar` 的 `0.7%`、`SymSemantic` 的 `11.8%` 提升至 **`17.1%`（24.4× 固定切分）**，混合检索 `Recall@5`（`4.4%`）与 `NDCG@5`（`0.0242`，+77% vs FixedChar）双双居首，并无监督抽出 **`920` 条真实限定边** 与 **`2,864` 条真实跨块引用边**。
-   - **完整组件消融与扩展性**：真实合同 $N=100 \to 2{,}400$ 实测 $O(N)$ 延迟池化减少 **`5.0×` 编码次数**、提速 **`3.50×–3.95×`**；5 组跨度门控超参 $(\tau_{\text{abs}}, \tau_{\text{frac}})$ 安全率全稳在 **`90.2%`**；双路子模贪心较单路密度贪心净增 **`+4.5 pp`**（`74.5% → 79.0%`）。
-   - **诚实边界发现（适用前提）**：在真实 `LegalBench-RAG` 与零假标题 `ContractNLI`（$N=257$）上，弱离线 N-gram 打分器下 `v2` 虽稳定优于 `v1` 旧加性偏置，但因词袋模型缺乏语义区分度、假阳性闭包消耗预算而落后于 `IsolatedMI`（$p=0.024$），实证确立了“ScopeRF 闭包解码层需搭配具备语义区分力的神经打分器”的工程前提。
-2. **证据层 2｜$N = 1{,}000$ 跨领域无循环压力基准（本地 CPU 10 秒一键复现，`seed=2026`）**
-   - **高干扰 4 领域消融（Suite A，$N = 400$，法律/医疗/金融/RFC 各 100 题，$r = 0.40$）**：作用域安全率从 `RawPruner` 的 **`9.2%`**、`v1 旧加性偏置` 的 **`23.2%`** 跃升至 **`v2 置信度门控双路子模` 的 `90.2%`**（`[87.5%, 93.0%]`，McNemar `268 胜 0 负`，$p = 4.2 \times 10^{-81}$）；极紧预算 $r = 0.30$ 下干扰劫持率由 `88.0%` 降至 **`23.8%`**。
-   - **无 `Section` 标题凌乱正文（Suite B，$N = 200$，$r = 0.35$）**：安全率由 `12.0%` 提升至 **`91.5%`**（$p = 2.7 \times 10^{-48}$）；**四领域跨块 1-hop 引用闭合（Suite C，$N = 200$）**：被引用细则留存率由 `7.0%` 提升至 **`100.0%`**（$p = 2.0 \times 10^{-56}$）；**维基百科无退化对照（Suite D，$N = 200$）**：**`0.0%` 退化**，延迟仅增 `+0.08 ms`。
-   - *边界透明声明*：该本地 CPU 压力基准采用标定参数化剪枝模拟器测试 `AMRF v2 + ScopeRF-MIC v2` 的算法机制行为，同时真实暴露了离线原型解析器在隐式条件句上约 `8.5%` 的漏检天花板。
-3. **证据层 3｜单卡 RTX 5080（16 GB）真实神经模型实测（Phase 1 归档）**
-   - 在真实 `LegalBench-RAG`（`BAAI/bge-base-en-v1.5` + `Qwen2.5-0.5B` + `Provence ICLR 2025`）上，外挂 `ScopeRF` 将官方人工标注跨度留存率 `EvidRet` 由 `35.1%` 提升至 **`42.3%`**；端到端 `Qwen3-4B` 推理加速 **`1.69×`**。同时在报告中诚实复盘了 Phase 1 的 4 项评测局限与旧加性偏置负结果。
-4. **证据层 4｜单卡 RTX 5080（Studio `621.47`）零假标题 $N = 207$ 实测终验（v2.2）**
-   - 升级为**保序置信度门控闭包**（启用凸锐化 `score_sharpening=2.0` + 关闭误伤性 `redundancy_penalty=0.0` + 消除裸编号假锚点）后，已在 RTX 5080 上跑完 [scripts/run_rigorous_gpu_eval.py](scripts/run_rigorous_gpu_eval.py)（汇总见 [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json)）：
-     - **`N=207` 零人工标题 `ContractNLI`**：`ScopeRF-MIC-v2` 较修复前提升 **`+4.8 pp`（`52.2% → 57.0%`）**、PFR 降 **`-9.9 pp`（`29.0% → 19.1%`）**；`Provence+ScopeRF-v2-Gated` 取得 **`64.7%` / PFR `13.0%`**（胜 `v1-Legacy` 11-6，与 `Provence-Raw` 持平 PFR 且统计无退化 $p = 0.6875$）。
-     - **同套 `Stage A/B/C` 复跑**：`AMRF v2.2` 完整率 **`87.3%`**、`Dense Hit@5 = 17.5% / NDCG@5 = 0.052` 居首；真实 `LegalBench-RAG`（19 题）上 `Provence+ScopeRF v2.2` 但书留存率由 `36.4%` 提升至 **`45.5%`**（`EvidRet 48.4% → 49.7%`）；48 题 `ContractNLI` 较 Phase 1 Acc **`60.4% → 62.5%`**、PFR **`17.9% → 10.7%`**。
-   - **课程仓截断说明**：本仓库（`RAG-NLP`）已作为课程结题交付物完整归档（终版报告见 [deliverables/ScopeRF-RAG_项目结题报告.pdf](deliverables/ScopeRF-RAG_项目结题报告.pdf)）；后续 ACL/EMNLP 独立科研阶段（P1–P3）已迁至独立仓库 `ScopeRF-RAG-Research`。
+适合运行单元测试、本地实时交互演示、离线沙盒与 `N=1,000` 跨领域压力基准，无需下载任何大模型权重。
 
----
+**Windows (PowerShell)：**
 
-## 30 秒快速开始
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e .
+```
+
+**macOS / Linux / WSL2：**
 
 ```bash
-# 1. 创建虚拟环境并安装核心包（仅依赖 numpy，零外部下载）
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e .
+```
 
-# 2. 运行全量回归与形式化单元测试
-python -m unittest discover -s tests -v
+### 2. 可选：单卡 16 GB GPU 神经模型环境（RTX 5080 / 4080 / 4090 / A100）
 
-# 3. 运行 N=1,000 跨领域无循环压力基准（约 10 秒）
-python scripts/run_convincing_stress_cases.py
+如需复现 `BAAI/bge-m3`、`Qwen/Qwen2.5-0.5B`、`Provence (ICLR 2025)` 与 `Qwen/Qwen3-4B` 的真实 GPU 评测：
 
-# 4. 运行双语法律沙盒端到端基线
+```bash
+# 1) 安装支持当前显卡的 PyTorch（RTX 5080 Blackwell sm_120 需 CUDA 12.8+）
+pip install --pre torch --index-url https://download.pytorch.org/whl/cu128
+
+# 2) 使用清华镜像安装神经模型与评测依赖
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements-gpu.txt
+pip install -e . --no-deps
+```
+
+国内拉取 Hugging Face 公开数据集或模型权重前，建议设置镜像环境变量：
+
+- Windows PowerShell：`$env:HF_ENDPOINT="https://hf-mirror.com"`
+- Linux / macOS / WSL2：`export HF_ENDPOINT=https://hf-mirror.com`
+
+---
+
+## 二、交互演示
+
+项目提供两种开箱即用的可视化演示方式：
+
+### 方式 1：本地实时算法演示服务（调用真实 Python 引擎）
+
+在浏览器中实时输入条款文本、切换切分器与压缩预算，后端直接运行 `AMRFChunker`、`ConditionalScopeGraph` 与 `ScopeRFMICompressor` 并实时返回可视化对比结果：
+
+- **Windows**：直接双击根目录 [启动实时算法演示.bat](启动实时算法演示.bat)，或在终端执行：
+
+```powershell
+python scripts/live_demo_server.py --port 18765
+```
+
+- **macOS / Linux**：
+
+```bash
+bash scripts/run_live_demo.sh
+```
+
+启动后自动打开 `http://127.0.0.1:18765`（仅启动后端服务而不自动拉起浏览器时，可追加 `--no-browser` 参数）。
+
+### 方式 2：零依赖单文件离线交互台（无需安装 Python）
+
+直接用任意现代浏览器双击打开 [deliverables/ScopeRF-RAG_原理交互演示台.html](deliverables/ScopeRF-RAG_原理交互演示台.html)，即可交互式体验作用域破缺现象、AMRF 边界能量曲线与置信度门控闭包压缩机制。
+
+---
+
+## 三、实验复现指南
+
+按算力需求分为三个层级，全部命令均可在仓库根目录直接运行：
+
+### Level 1｜10 秒 CPU 离线复现（无需网络与 GPU）
+
+```bash
+# 1. 运行中英文双语法律合规沙盒（24 题端到端切分 + 检索 + 压缩）
 python scripts/run_legal_prototype.py --config configs/legal_sandbox_offline.json
+
+# 2. 运行 N=1,000 跨领域无循环压力基准（seed=2026，含 McNemar 检验与 Bootstrap 95% CI）
+python scripts/run_convincing_stress_cases.py
 ```
 
-### 一键配置 Prompt（复制给 AI 编程助手）
+沙盒结果写入 `outputs/`；`N=1,000` 压力基准约 10 秒完成，输出 4 套套件（Suite A–D）的完整安全率、干扰劫持率与显著性检验结果。
 
-> 直接粘贴至 Antigravity / Cursor / Claude Code / Codex 即可自动完成本地配置与验证（GPU 完整版 Prompt 见 [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)）：
+### Level 2｜公开数据集下载与真实基准复现
 
-```text
-请帮我在当前仓库创建 `.venv` 虚拟环境，优先用清华源执行 `pip install -e .`（不下载大模型权重），然后依次运行 `python -m unittest discover -s tests -v`、`python scripts/run_legal_prototype.py --config configs/legal_sandbox_offline.json` 和 `python scripts/run_convincing_stress_cases.py`，最后向我汇总测试通过情况与 N=1,000 基准核心指标。
+```bash
+# 1. 下载并标准化 LegalBench-RAG 与 ContractNLI 公开数据集（国内镜像）
+# Windows PowerShell 请先执行: $env:HF_ENDPOINT="https://hf-mirror.com"
+HF_ENDPOINT=https://hf-mirror.com python scripts/download_legalbench_rag.py \
+  --subsets contractnli cuad --max-queries-per-subset 100
+
+# 2. 运行真实 LegalBench-RAG 全 4 子集 + 扩展性与组件消融评测
+python scripts/run_real_public_benchmark.py
 ```
+
+### Level 3｜单卡 16 GB GPU 完整神经模型复现（RTX 5080 约 7.5 分钟）
+
+```bash
+# 1. 零人工标题 ContractNLI 反循环终验（v2.2 保序置信度门控闭包，Qwen3-4B 裁判）
+HF_ENDPOINT=https://hf-mirror.com python scripts/run_rigorous_gpu_eval.py \
+  --max-cnli 300 --budget 0.45 --device cuda --dtype bfloat16 \
+  --judge-model Qwen/Qwen3-4B
+
+# 2. 完整三阶段 GPU 实验（Stage A 法律沙盒 + Stage B 真实 LegalBench-RAG + Stage C 48 题 ContractNLI）
+HF_ENDPOINT=https://hf-mirror.com python scripts/run_gpu_week2_week3.py
+```
+
+RTX 5080（NVIDIA Studio `621.47` + CUDA 12.8）实测结果已直接归档至 [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json) 与 [deliverables/week2_week3_gpu_rtx5080_results.json](deliverables/week2_week3_gpu_rtx5080_results.json)。
 
 ---
 
-## 核心文档导航
+## 四、测试说明
 
-- **RTX 5080 主机接续任务交接文档（GPU P0–P3 计划与一键接续 Prompt）**：[docs/HANDOFF_RTX5080_TASKS.md](docs/HANDOFF_RTX5080_TASKS.md)
-- **项目使用指南与一键配置 Prompt（CPU / GPU / SDK / FAQ）**：[docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)
-- **完整实验、反循环审计与跨领域验证深度报告（v2.0）**：[docs/ScopeRF-RAG_实验与验证深度报告.md](docs/ScopeRF-RAG_实验与验证深度报告.md)
-- **顶会投稿科研规划与 12 周路线图（ACL / EMNLP / NAACL）**：[docs/research_roadmap.md](docs/research_roadmap.md)
-- **开源贡献指南与评测诚信规范**：[CONTRIBUTING.md](CONTRIBUTING.md)
-- **开源许可证**：[LICENSE](LICENSE)（MIT）
+运行全量单元测试与 v2.2 零回归门禁（仅需 CPU，耗时小于 2 秒）：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+| 测试文件 | 覆盖范围 | 关键验证目标 |
+| :--- | :--- | :--- |
+| [tests/test_legal_scoperf.py](tests/test_legal_scoperf.py) | 基础核心流水线与双语沙盒 | `AMRFChunker` 非对称切分、`HybridRRFRetriever` 混合检索、端到端沙盒冒烟与指标计算 |
+| [tests/test_scope_formalization.py](tests/test_scope_formalization.py) | v2.2 形式化组件与零回归防线 | MAD 边界自适应阈值、置信度门控双路子模闭包、1-hop 跨块引用闭合、凸锐化防短碎片堆砌、编号正文条款防误判锚点 |
+
+**预期输出**：最后一行显示 `Ran 12 tests in <0.5s` 与 `OK`（全部 12 项测试通过）。
 
 ---
 
-## 仓库目录结构
+## 五、核心实验结果与报告交付物
+
+### 四层证据实测摘要
+
+| 证据层 | 评测基准与环境 | 核心实测结论 |
+| :--- | :--- | :--- |
+| **层 1｜真实公开基准** | `LegalBench-RAG` 全 4 子集（37 文档 / 18,420 单元 / 600 题，纯官方人工标注） | `AMRF v2` 官方多句证据完整率达 **17.1%**（固定切分 0.7% 的 **24.4x**），混合检索 `Recall@5=4.4%`、`NDCG@5=0.0242`（+77%）居首；无监督抽取 920 条限定边与 2,864 条跨块引用边 |
+| **层 2｜跨领域压力基准** | `N=1,000`（法律/医疗/金融/RFC + 无标题正文 + 跨块引用 + Wiki 对照，CPU 10 秒复现） | Suite A 作用域安全率由 `9.2%` 提升至 **91.5%**（v2.2）；Suite B 无标题正文 **91.5%**；Suite C 跨块引用留存 **100.0%**；Suite D Wiki 对照 **0.0% 退化**（+0.08 ms） |
+| **层 3｜GPU Phase 1 归档** | RTX 5080（`bge-base` + `Qwen2.5-0.5B` + `Provence` + `Qwen3-4B`） | 真实 `LegalBench-RAG` 证据留存率 `35.1% -> 42.3%`，`Qwen3-4B` 推理加速 **1.69x**；并诚实记录了旧版加性偏置在强干扰下的局限 |
+| **层 4｜GPU v2.2 终验** | RTX 5080 零人工标题 `ContractNLI`（`N=207`）+ 全流程复跑（7.5 分钟） | `ScopeRF-MIC-v2` 准确率较修复前提升 **+4.8 pp**（`52.2% -> 57.0%`）、极性翻转率 PFR 下降 **-9.9 pp**（`29.0% -> 19.1%`）；`Provence+ScopeRF-v2-Gated` 达 **64.7% / PFR 13.0%**（11 胜 6 负优于旧版）；`LegalBench-RAG` 但书留存率由 `36.4%` 提升至 **45.5%** |
+
+### 报告与交付物清单
+
+| 类别 | 文件路径 | 说明 |
+| :--- | :--- | :--- |
+| **课程结题报告（终版）** | [deliverables/ScopeRF-RAG_项目结题报告.pdf](deliverables/ScopeRF-RAG_项目结题报告.pdf) / [.md](deliverables/ScopeRF-RAG_项目结题报告.md) | 9 页 A4 排版课程提交版终稿，涵盖背景动机、v2.2 算法推导、四层实测、失败边界与个人/分工总结 |
+| **实验与验证深度报告** | [docs/ScopeRF-RAG_实验与验证深度报告.md](docs/ScopeRF-RAG_实验与验证深度报告.md) | 完整数据表、McNemar/Bootstrap 统计检验、组件消融与反循环方法论审计 |
+| **零基础学习文档** | [docs/ScopeRF-RAG_零基础原理与实验学习文档.pdf](docs/ScopeRF-RAG_零基础原理与实验学习文档.pdf) / [.md](docs/ScopeRF-RAG_零基础原理与实验学习文档.md) | 从零拆解 RAG 切分、互信息压缩、子模优化与代码结构的入门教程 |
+| **汇报答辩 PPT** | [deliverables/7 面向法律合规 RAG 的作用域保真局部感受野切分与压缩研究.pptx](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究.pptx) | 机制优先答辩演示文稿（另附 [旁注知识点版](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究_旁注知识点版.pptx) 供答辩备考） |
+| **7 分钟答辩演讲稿** | [deliverables/ScopeRF-RAG_7分钟演讲稿.pdf](deliverables/ScopeRF-RAG_7分钟演讲稿.pdf) / [.md](deliverables/ScopeRF-RAG_7分钟演讲稿.md) | 与答辩 PPT 逐页对齐的口播逐字稿 |
+| **GPU 实测汇总数据** | [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json) | RTX 5080 v2.2 终验结构化指标存档（含 Phase 1 历史存档 `week2_week3_gpu_rtx5080_results.json`） |
+| **工程与科研文档** | [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) / [docs/research_roadmap.md](docs/research_roadmap.md) / [CONTRIBUTING.md](CONTRIBUTING.md) | 完整使用指南、SDK 调用示例、顶会 12 周科研路线图与反循环评测规范 |
+
+---
+
+## 六、仓库目录结构
 
 ```text
 RAG-NLP/
-├── README.md                              # 项目主页、架构总览与快速复现
-├── LICENSE                                # MIT 开源许可证
-├── CONTRIBUTING.md                        # 贡献规范与反循环评测准则
-├── pyproject.toml                         # 包元数据与可选依赖分组 ([gpu], [api], [dev])
-├── requirements-gpu.txt                   # 单卡 16GB GPU (RTX 5080 / 4090 / A100) 依赖
+├── README.md                              # 项目主页：安装、演示、复现、测试与报告导航
+├── 启动实时算法演示.bat                    # Windows 双击一键启动本地实时演示服务
+├── pyproject.toml                         # 核心包元数据与可选依赖分组 ([gpu], [api], [dev])
+├── requirements-gpu.txt                   # 单卡 16 GB GPU 神经模型依赖清单
+├── LICENSE / CONTRIBUTING.md              # MIT 许可证与反循环评测贡献规范
 ├── configs/                               # 离线沙盒 / LegalBench-RAG / 单卡 GPU 配置
 ├── data/
 │   ├── legal_sandbox/                     # 内置中英文双语法律合规沙盒（24 题）
 │   └── external/                          # 公开基准（LegalBench-RAG / ContractNLI）下载说明
-├── docs/
-│   ├── PROJECT_GUIDE.md                   # 完整使用指南、SDK 示例与一键配置 Prompt
-│   ├── ScopeRF-RAG_实验与验证深度报告.md   # 三层证据实验报告与方法论诚实审计
-│   └── research_roadmap.md                # ACL/EMNLP/NAACL 顶会 12 周科研路线图
 ├── src/scoperf/
 │   ├── models.py                          # ConditionalScopeGraph / ScopeEdge / 五类规范角色
-│   ├── backends/                          # 离线代理后端 & 单卡 16GB GPU 神经适配器
-│   ├── scope_graph/                       # 离线双视角原型解析器 + DeBERTa/ModernBERT 解析与训练器
+│   ├── backends/                          # 离线代理后端 & 单卡 16 GB GPU 神经适配器
+│   ├── scope_graph/                       # 离线双视角原型解析器 + DeBERTa/ModernBERT 训练与推理
 │   ├── chunking/                          # FixedChar / SymSemantic / 去正则化 AMRFChunker
 │   ├── retrieval/                         # HybridRRFRetriever (Dense + BM25 + RRF)
-│   ├── compression/                       # AbsEntropy / IsolatedMI / Provence 包装 & ScopeRF-MIC v2
+│   ├── compression/                       # AbsEntropy / IsolatedMI / Provence 包装 & ScopeRF-MIC v2.2
 │   └── benchmark/                         # 数据加载器与 F1 / Pk / WD / SCR / ESR / Safe 评测指标
-├── scripts/
-│   ├── run_real_public_benchmark.py       # 本机真实 LegalBench-RAG 全 4 子集 + ContractNLI + 消融脚本
-│   ├── run_convincing_stress_cases.py     # N=1,000 无循环跨领域压力基准（自带 McNemar + Bootstrap CI）
-│   ├── run_rigorous_gpu_eval.py           # 单卡 GPU 零假标题 N=300 ContractNLI 反循环终验脚本
-│   ├── run_legal_prototype.py             # 配置驱动法律原型实验入口
-│   ├── run_gpu_week2_week3.py             # RTX 5080 三阶段实验归档复现脚本
-│   ├── download_legalbench_rag.py         # 零额外依赖公开基准下载与标准化脚本
-│   └── live_demo_server.py                # 本地实时交互式算法演示服务
-├── tests/                                 # 零回归单元测试与 v2.0 形式化专项测试
-└── deliverables/                          # 阶段汇报报告、演示台与历史 GPU 结果归档
+├── scripts/                               # 实时演示、公开基准下载、离线压测与 GPU 评测脚本
+├── tests/                                 # 12 项核心与 v2.2 形式化零回归单元测试
+├── docs/                                  # 实验深度报告、零基础学习文档、使用指南与科研路线图
+└── deliverables/                          # 课程结题报告 PDF/MD、答辩 PPT、演讲稿、交互台与 GPU 结果
+```
+
+### AI 编程助手一键配置 Prompt
+
+直接复制以下指令给 Antigravity / Cursor / Claude Code / Codex，即可自动完成环境搭建与离线复现验证：
+
+```text
+请帮我在当前仓库创建 `.venv` 虚拟环境，优先使用清华源执行 `pip install -e .`（不下载大模型权重），然后依次运行 `python -m unittest discover -s tests -v`、`python scripts/run_legal_prototype.py --config configs/legal_sandbox_offline.json` 和 `python scripts/run_convincing_stress_cases.py`，最后向我汇总测试通过情况与 N=1,000 基准核心指标。
 ```
 
 ---
@@ -142,7 +237,7 @@ RAG-NLP/
   title        = {ScopeRF-RAG: Conditional Scope Graphs and Confidence-Gated Submodular Compression for High-Constraint Normative RAG},
   author       = {ScopeRF-RAG Contributors},
   year         = {2026},
-  howpublished = {\url{https://github.com/your-org/ScopeRF-RAG}},
-  note         = {v0.2.0}
+  howpublished = {\url{https://github.com/fakerUNcode/RAG-NLP}},
+  note         = {v2.2}
 }
 ```
