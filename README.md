@@ -183,7 +183,7 @@ python -m unittest discover -s tests -v
 | :--- | :--- | :--- |
 | **课程结题报告（终版）** | [deliverables/ScopeRF-RAG_项目结题报告.pdf](deliverables/ScopeRF-RAG_项目结题报告.pdf) / [.md](deliverables/ScopeRF-RAG_项目结题报告.md) | 9 页 A4 排版课程提交版终稿，涵盖背景动机、v2.2 算法推导、四层实测、失败边界与个人/分工总结 |
 | **实验与验证深度报告** | [docs/ScopeRF-RAG_实验与验证深度报告.md](docs/ScopeRF-RAG_实验与验证深度报告.md) | 完整数据表、McNemar/Bootstrap 统计检验、组件消融与反循环方法论审计 |
-| **零基础学习文档** | [docs/ScopeRF-RAG_零基础原理与实验学习文档.pdf](docs/ScopeRF-RAG_零基础原理与实验学习文档.pdf) / [.md](docs/ScopeRF-RAG_零基础原理与实验学习文档.md) | 从零拆解 RAG 切分、互信息压缩、子模优化与代码结构的入门教程 |
+| **分阶段学习文档** | [docs/learning/README.md](docs/learning/README.md) | 4 章循序渐进教程：[Chapter 1](docs/learning/Chapter1_从零理解RAG底层原理与进阶方法.md) 零基础 RAG 原理与复盘 → [Chapter 2](docs/learning/Chapter2_问题定义与条件作用域图建模.md) 条件作用域图建模 → [Chapter 3](docs/learning/Chapter3_ScopeRF核心算法_切分检索与门控压缩.md) 核心算法与公式手算 → [Chapter 4](docs/learning/Chapter4_评测体系_四层实证与上手复现.md) 四层实证与动手复现 |
 | **汇报答辩 PPT** | [deliverables/7 面向法律合规 RAG 的作用域保真局部感受野切分与压缩研究.pptx](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究.pptx) | 机制优先答辩演示文稿（另附 [旁注知识点版](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究_旁注知识点版.pptx) 供答辩备考） |
 | **7 分钟答辩演讲稿** | [deliverables/ScopeRF-RAG_7分钟演讲稿.pdf](deliverables/ScopeRF-RAG_7分钟演讲稿.pdf) / [.md](deliverables/ScopeRF-RAG_7分钟演讲稿.md) | 与答辩 PPT 逐页对齐的口播逐字稿 |
 | **GPU 实测汇总数据** | [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json) | RTX 5080 v2.2 终验结构化指标存档（含 Phase 1 历史存档 `week2_week3_gpu_rtx5080_results.json`） |
@@ -214,7 +214,9 @@ RAG-NLP/
 │   └── benchmark/                         # 数据加载器与 F1 / Pk / WD / SCR / ESR / Safe 评测指标
 ├── scripts/                               # 实时演示、公开基准下载、离线压测与 GPU 评测脚本
 ├── tests/                                 # 12 项核心与 v2.2 形式化零回归单元测试
-├── docs/                                  # 实验深度报告、零基础学习文档、使用指南与科研路线图
+├── docs/
+│   ├── learning/                          # 分阶段学习文档（Chapter 1 零基础 RAG -> Chapter 4 ScopeRF v2.2 实证）
+│   └── ...                                # 实验深度报告、使用指南与科研路线图
 └── deliverables/                          # 课程结题报告 PDF/MD、答辩 PPT、演讲稿、交互台与 GPU 结果
 ```
 
