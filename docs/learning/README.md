@@ -22,7 +22,7 @@
 
 ## 五章教程与五份结课作业一览
 
-| 阶段 | 日期 | 学习章节（v5.1） | 结课作业（7 选择 + 3 简答） |
+| 阶段 | 日期 | 学习章节（v5.1） | 结课作业（6 选择 + 2 简答，无代码题） |
 | :--- | :--- | :--- | :--- |
 | **Stage 1** | 12.26–12.28 | [Chapter 1：从零理解 RAG 底层原理与进阶方法](Chapter1_从零理解RAG底层原理与进阶方法.md) | [Stage 1 结课作业](assignments/Stage1_结课作业_RAG底层原理与进阶.md) |
 | **Stage 2** | 12.29–12.31 | [Chapter 2：问题定义与条件作用域图建模](Chapter2_问题定义与条件作用域图建模.md) | [Stage 2 结课作业](assignments/Stage2_结课作业_问题定义与条件作用域图.md) |
@@ -37,6 +37,7 @@
 | 文档类别 | 路径 | 职责定位 |
 | :--- | :--- | :--- |
 | **组员学习总规划** | [STUDY_PLAN.md](STUDY_PLAN.md) | 12.26–1.12 五阶段日程、源码精读总表与作业要求 |
+| **作业批阅归档** | [reviews/README.md](reviews/README.md) | 组员各阶段作业原作答转录、批阅得分与优化建议 |
 | **项目使用手册** | [../PROJECT_GUIDE.md](../PROJECT_GUIDE.md) | 环境安装、SDK 调用与 AI 编程助手配置 Prompt |
 | **实验与验证深度报告** | [../ScopeRF-RAG_实验与验证深度报告.md](../ScopeRF-RAG_实验与验证深度报告.md) | 完整消融矩阵、统计检验与反循环审计细节 |
 | **课程结题报告** | [../../deliverables/ScopeRF-RAG_项目结题报告.md](../../deliverables/ScopeRF-RAG_项目结题报告.md) | 正式学术提交终稿 |

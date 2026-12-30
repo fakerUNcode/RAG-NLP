@@ -187,7 +187,7 @@ python -m unittest discover -s tests -v
 | **汇报答辩 PPT** | [deliverables/7 面向法律合规 RAG 的作用域保真局部感受野切分与压缩研究.pptx](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究.pptx) | 机制优先答辩演示文稿（另附 [旁注知识点版](deliverables/7%20面向法律合规%20RAG%20的作用域保真局部感受野切分与压缩研究_旁注知识点版.pptx) 供答辩备考） |
 | **7 分钟答辩演讲稿** | [deliverables/ScopeRF-RAG_7分钟演讲稿.pdf](deliverables/ScopeRF-RAG_7分钟演讲稿.pdf) / [.md](deliverables/ScopeRF-RAG_7分钟演讲稿.md) | 与答辩 PPT 逐页对齐的口播逐字稿 |
 | **GPU 实测汇总数据** | [deliverables/rigorous_gpu_verification_v2_summary.json](deliverables/rigorous_gpu_verification_v2_summary.json) | RTX 5080 v2.2 终验结构化指标存档（含 Phase 1 历史存档 `week2_week3_gpu_rtx5080_results.json`） |
-| **工程与科研文档** | [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) / [docs/research_roadmap.md](docs/research_roadmap.md) / [CONTRIBUTING.md](CONTRIBUTING.md) | 完整使用指南、SDK 调用示例、顶会 12 周科研路线图与反循环评测规范 |
+| **工程与科研文档** | [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) / [docs/research_roadmap.md](docs/research_roadmap.md) / [docs/research/README.md](docs/research/README.md) / [CONTRIBUTING.md](CONTRIBUTING.md) | 完整使用指南、SDK 调用示例、顶会 12 周科研路线图、衍生 RAG 算法问题谱系与反循环评测规范 |
 
 ---
 
@@ -216,6 +216,7 @@ RAG-NLP/
 ├── tests/                                 # 12 项核心与 v2.2 形式化零回归单元测试
 ├── docs/
 │   ├── learning/                          # tech-orator v5.1 5 章学习文档、STUDY_PLAN.md 与 assignments/ 结课作业
+│   ├── research/                          # 衍生 RAG 算法问题谱系与后续立项专题分析
 │   └── ...                                # 实验深度报告、使用指南与科研路线图
 └── deliverables/                          # 课程结题报告 PDF/MD、答辩 PPT、演讲稿、交互台与 GPU 结果
 ```
